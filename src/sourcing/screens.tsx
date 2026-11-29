@@ -16,6 +16,8 @@ import { PublishedSourcing } from "./published";
 import { MarketplaceCampaignSection } from "../marketplace-campaign-section";
 import { RegionalMakers } from "./regional";
 import { sampleRegionalMakers } from "./regional-data";
+import { SaveMakerButton } from "../saved-maker-list";
+import { regionalSampleMaker, sampleSupplier } from "./saved-maker-context";
 import { regionalDirectoryHref, regionalRequestHref } from "../regional-crafts";
 import {
   ancestry,
@@ -65,6 +67,10 @@ export default function Sourcing() {
         label="ILLUSTRATIVE SUPPLIER"
         intro={supplier?.roles.join(" · ") ?? "Artisan workshop sample profile"}
       >
+        <div className="actions">
+          <SaveMakerButton maker={sampleMaker && (regional || !supplier)
+            ? regionalSampleMaker(sampleMaker) : sampleSupplier(supplier!, selection[0])} />
+        </div>
         {regional && (
           <section className="record market-stack" aria-label="Regional craft">
             <Link to={regionalDirectoryHref(sampleMaker.region, sampleMaker.craft)}>Back to regional makers</Link>
@@ -602,6 +608,7 @@ function OfferCard({ offer }: { offer: Offer }) {
         <Link to={`/sourcing/supplier/${supplier.id}`}>{supplier.name}</Link> ·{" "}
         {supplier.roles.join(", ")}
       </p>
+      <SaveMakerButton maker={sampleSupplier(supplier, offer)} />
       <dl>
         <div>
           <dt>Product origin · illustrative</dt>

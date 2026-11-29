@@ -14,6 +14,8 @@ import { useState } from "react";
 import { asset, money, type Listing } from "./catalog";
 import { useDemo } from "./store";
 import { resolveMarketplaceImage } from "./marketplace-images";
+import { SaveMakerButton } from "./saved-maker-list";
+import { demoManufacturerMaker } from "./saved-makers";
 import {
   availableCartUnits,
   retailVariants,
@@ -67,6 +69,9 @@ export function ListingCard({
           {item.distance && ` · ${item.distance} km`}
         </p>
         {item.price !== undefined && <b>{money(item.price)}</b>}
+        {item.section === "global" && item.manufacturer && (
+          <div className="card-shopping"><SaveMakerButton maker={demoManufacturerMaker(item)} card /></div>
+        )}
         {item.quoteOnly && <p>Quotation only</p>}
         {item.specifications && (
           <small className="catalogue-card-spec">

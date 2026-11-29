@@ -63,6 +63,7 @@ function Requirement({
   draft,
   draftId,
   regionalCraft,
+  makerBrief,
   sourceOrder,
   designId,
   submitted,
@@ -76,6 +77,7 @@ function Requirement({
   draft?: SourcingDraft;
   draftId: string | null;
   regionalCraft?: ReturnType<typeof findRegionalCraft>;
+  makerBrief?: string;
   sourceOrder: string | null;
   designId: string | null;
   submitted: (id: string) => void;
@@ -293,7 +295,7 @@ function Requirement({
       }}>
         <label>
           {t("Requirement title")}
-          <input name="title" defaultValue={values?.title ?? design.data?.name ?? original?.title ?? draft?.description ?? regionalCraft?.craft} required minLength={3} maxLength={120} />
+          <input name="title" defaultValue={values?.title ?? design.data?.name ?? original?.title ?? draft?.description ?? regionalCraft?.craft ?? makerBrief} required minLength={3} maxLength={120} />
         </label>
         {craft && hasCraftBrief && <CraftBriefFields craft={craft} values={values} />}
         <label>
@@ -1430,6 +1432,7 @@ function Journey({ user, side }: { user: string; side: Side }) {
             params.get("draft"),
             params.get("region"),
             params.get("craft"),
+            params.get("brief"),
             params.get("reorder"),
             params.get("design"),
           ].join(":")}
@@ -1442,6 +1445,7 @@ function Journey({ user, side }: { user: string; side: Side }) {
           draft={handoff.success ? handoff.data : undefined}
           draftId={params.get("draft")}
           regionalCraft={findRegionalCraft(params.get("region"), params.get("craft"))}
+          makerBrief={params.get("brief")?.trim().slice(0, 120)}
           sourceOrder={params.get("reorder")}
           designId={params.get("design")}
           submitted={(id) => {

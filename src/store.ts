@@ -5,6 +5,7 @@ import { compareMatches, evaluate, type Criteria, type MatchAlert, type SavedSea
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { SourcingRequest } from "./sourcing/catalog";
+import { emptyShortlist, type MakerShortlist } from "./saved-makers";
 
 export type RequirementDetails = QuoteContext & { budget?: number; budgetCurrency?: string; specifications?: string; buyerIntent?: BuyerIntent };
 export type QuoteDecision = {
@@ -35,6 +36,8 @@ type Collection =
   | "addresses"
   | "createdGroups";
 type DemoState = Record<Collection, Activity[]> & {
+  makerShortlist: MakerShortlist;
+  updateMakerShortlist: (update: (value: MakerShortlist) => MakerShortlist) => void;
   quoteWorkspaces: Record<string, QuoteWorkspace>;
   updateQuoteWorkspace: (id: string, update: (current: QuoteWorkspace) => QuoteWorkspace) => void;
   addBasketDemo: () => void;
@@ -84,6 +87,8 @@ function applyTheme(theme: DemoState["theme"]) {
 export const useDemo = create<DemoState>()(
   persist(
     (set) => ({
+      makerShortlist: emptyShortlist,
+      updateMakerShortlist: (update) => set((state) => ({ makerShortlist: update(state.makerShortlist) })),
       quoteWorkspaces: {},
       updateQuoteWorkspace: (id, update) => set((state) => {
         if (!state.requirements.some((request) => request.id === id)) return state;

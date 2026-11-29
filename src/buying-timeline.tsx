@@ -16,6 +16,8 @@ import type { OrderHandoff } from "./order-delivery";
 import type { Replacement } from "./shortage-resolution";
 import { SavedDesignLibrary } from "./saved-design-library";
 import { savedDesignsHref } from "./saved-designs";
+import { savedMakersHref } from "./saved-makers";
+import { SavedMakerList } from "./saved-maker-list";
 
 type Entry = {
   id: string;
@@ -333,6 +335,7 @@ export default function BuyingTimeline() {
   const session = useMarketSession();
   const [params] = useSearchParams();
   const showDesigns = params.get("view") === "designs";
+  const showMakers = params.get("view") === "makers";
   const [kind, setKind] = useState("");
   const [count, setCount] = useState(20);
   const saved = useDemo((state) => state.savedSearches);
@@ -340,10 +343,20 @@ export default function BuyingTimeline() {
   const user = session?.user.id;
   const connected = useQuery({
     queryKey: ["market", "buying-timeline", user],
-    enabled: Boolean(user) && !showDesigns,
+    enabled: Boolean(user) && !showDesigns && !showMakers,
     queryFn: () => connectedEntries(user!),
     refetchInterval: 15000,
   });
+  if (showMakers) {
+    return (
+      <Page title="Saved Makers" intro="Keep a sourcing shortlist, compare makers and start a request when you are ready.">
+        <Link to="/account/buying-journey">Back to My Buying Journey</Link>
+        {(!marketClient || user) && <SavedMakerList key={user ?? "demo"} user={user} />}
+        {marketClient && session === undefined && <p role="status">Loading your account</p>}
+        {marketClient && session === null && <AccountForm />}
+      </Page>
+    );
+  }
   if (showDesigns) {
     return (
       <Page title="Saved Designs" intro="Reuse a saved design in a fresh request for quotation.">
@@ -387,6 +400,7 @@ export default function BuyingTimeline() {
             {t(label)}
           </Link>
         ))}
+        <Link to={savedMakersHref}>Saved Makers</Link>
         {marketClient && (
           <>
             <Link to="/account/journey">Live buyer workspace</Link>

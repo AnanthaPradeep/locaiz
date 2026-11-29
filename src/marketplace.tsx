@@ -23,6 +23,8 @@ import {
   type Section,
 } from "./catalog";
 import { ListingCard } from "./listing-card";
+import { SaveMakerButton } from "./saved-maker-list";
+import { demoManufacturerMaker, savedMakersHref } from "./saved-makers";
 import { modules } from "./shell";
 import { useDemo } from "./store";
 import { Business, RequirementForm } from "./workspace";
@@ -701,6 +703,7 @@ function ListingDetail({ item }: { item: Listing }) {
           )}
           {item.section === "global" && (
             <>
+              {item.manufacturer && <div className="actions"><SaveMakerButton maker={demoManufacturerMaker(item)} /><Link to={savedMakersHref}>Saved Makers</Link></div>}
               <h2>Sample wholesale offer</h2>
               <p>
                 {item.manufacturer

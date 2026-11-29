@@ -133,3 +133,7 @@ Nearby, Global Atlas, Care, Connect and public Business use shared campaigns and
 ### Global Atlas city overview
 
 The city overview includes a sourcing directory campaign and labelled category illustrations for eleven cities and two sample manufacturers.
+
+### Saved Makers and sourcing shortlist
+
+Global Atlas offers, Regional Maker Discovery and supplier profiles can save one entry per maker. My Buying Journey has a named shortlist, per-maker notes, filters and comparison for up to three makers. The demo shortlist is browser-local. Connected users have separate browser-local shortlists by account. Notes stay in browser storage and are omitted from RFQ handoffs. Comparisons use the details captured at save time. Verified connected suppliers use the existing RFQ and draft flow.
