@@ -137,3 +137,7 @@ The city overview includes a sourcing directory campaign and labelled category i
 ### Saved Makers and sourcing shortlist
 
 Global Atlas offers, Regional Maker Discovery and supplier profiles can save one entry per maker. My Buying Journey has a named shortlist, per-maker notes, filters and comparison for up to three makers. The demo shortlist is browser-local. Connected users have separate browser-local shortlists by account. Notes stay in browser storage and are omitted from RFQ handoffs. Comparisons use the details captured at save time. Verified connected suppliers use the existing RFQ and draft flow.
+
+### Sourcing projects and multi-maker RFQs
+
+My Buying Journey groups one shared brief and up to three Saved Makers in each sourcing project. Drafts and project names stay in the current browser, partitioned by signed-in account. Demo Mode supports draft and review. Connected review previews the recipients and shared fields, then uses the existing idempotent RFQ action to send once and the buyer's own RFQ data to recover its status. Individual replies and quote comparison reuse the existing supplier conversations. Saved Makers notes are not included in the RFQ.

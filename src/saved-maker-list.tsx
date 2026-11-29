@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { marketClient } from "./market-foundation";
 import { useMarketSession } from "./market-account";
 import { useDemo } from "./store";
+import { sourcingProjectsHref } from "./sourcing-projects";
 import { emptyShortlist, readMakerShortlist, saveMaker, savedMakersHref, updateMakerShortlist, type MakerShortlist, type MakerToSave } from "./saved-makers";
 
 function useShortlist(user?: string) {
@@ -68,6 +69,7 @@ export function SavedMakerList({ user }: { user?: string }) {
   return (
     <div className="market-stack">
       <p>{marketClient ? "Your shortlist and notes are saved for this account in this browser." : "Demo Mode. Your shortlist and notes are saved in this browser."} Order terms should be confirmed with the maker.</p>
+      <Link to={sourcingProjectsHref}>Open Sourcing Projects</Link>
       {error && <p role="alert">{error}</p>}
       <form className="filterbar" onSubmit={(event) => {
         event.preventDefault();

@@ -23,6 +23,10 @@ const fieldNames = [
   ...craftDraftFields,
 ];
 
+export function rfqDraftFields(form: FormData) {
+  return Object.fromEntries(fieldNames.filter((name) => form.has(name)).map((name) => [name, String(form.get(name))]));
+}
+
 export function readRfqDrafts(user: string): RfqDraft[] {
   try {
     return z.array(draftSchema).parse(JSON.parse(localStorage.getItem(draftKey(user)) ?? "[]"));
@@ -36,9 +40,7 @@ export function saveRfqDraft(user: string, draft: RfqDraft, form: FormData) {
   const record = {
     ...draft,
     edited: Date.now(),
-    fields: Object.fromEntries(
-      fieldNames.filter((name) => form.has(name)).map((name) => [name, String(form.get(name))]),
-    ),
+    fields: rfqDraftFields(form),
     suppliers: form.getAll("supplier").map(String),
     attachment: draft.attachment || (attachment instanceof File && attachment.size > 0),
   };

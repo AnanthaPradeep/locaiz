@@ -6,6 +6,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { SourcingRequest } from "./sourcing/catalog";
 import { emptyShortlist, type MakerShortlist } from "./saved-makers";
+import { upsertProject, type SourcingProject } from "./sourcing-projects";
 
 export type RequirementDetails = QuoteContext & { budget?: number; budgetCurrency?: string; specifications?: string; buyerIntent?: BuyerIntent };
 export type QuoteDecision = {
@@ -36,6 +37,8 @@ type Collection =
   | "addresses"
   | "createdGroups";
 type DemoState = Record<Collection, Activity[]> & {
+  sourcingProjects: SourcingProject[];
+  saveSourcingProject: (project: SourcingProject) => void;
   makerShortlist: MakerShortlist;
   updateMakerShortlist: (update: (value: MakerShortlist) => MakerShortlist) => void;
   quoteWorkspaces: Record<string, QuoteWorkspace>;
@@ -87,6 +90,8 @@ function applyTheme(theme: DemoState["theme"]) {
 export const useDemo = create<DemoState>()(
   persist(
     (set) => ({
+      sourcingProjects: [],
+      saveSourcingProject: (project) => set((state) => ({ sourcingProjects: upsertProject(state.sourcingProjects, project) })),
       makerShortlist: emptyShortlist,
       updateMakerShortlist: (update) => set((state) => ({ makerShortlist: update(state.makerShortlist) })),
       quoteWorkspaces: {},

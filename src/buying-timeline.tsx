@@ -18,6 +18,8 @@ import { SavedDesignLibrary } from "./saved-design-library";
 import { savedDesignsHref } from "./saved-designs";
 import { savedMakersHref } from "./saved-makers";
 import { SavedMakerList } from "./saved-maker-list";
+import { SourcingProjectWorkspace } from "./sourcing-project-workspace";
+import { sourcingProjectsHref } from "./sourcing-projects";
 
 type Entry = {
   id: string;
@@ -336,6 +338,7 @@ export default function BuyingTimeline() {
   const [params] = useSearchParams();
   const showDesigns = params.get("view") === "designs";
   const showMakers = params.get("view") === "makers";
+  const showProjects = params.get("view") === "projects";
   const [kind, setKind] = useState("");
   const [count, setCount] = useState(20);
   const saved = useDemo((state) => state.savedSearches);
@@ -343,10 +346,20 @@ export default function BuyingTimeline() {
   const user = session?.user.id;
   const connected = useQuery({
     queryKey: ["market", "buying-timeline", user],
-    enabled: Boolean(user) && !showDesigns && !showMakers,
+    enabled: Boolean(user) && !showDesigns && !showMakers && !showProjects,
     queryFn: () => connectedEntries(user!),
     refetchInterval: 15000,
   });
+  if (showProjects) {
+    return (
+      <Page title="Sourcing Projects" intro="Plan one requirement, shortlist makers and follow their replies.">
+        <Link to="/account/buying-journey">Back to My Buying Journey</Link>
+        {(!marketClient || user) && <SourcingProjectWorkspace key={user ?? "demo"} user={user} />}
+        {marketClient && session === undefined && <p role="status">Loading your account</p>}
+        {marketClient && session === null && <AccountForm />}
+      </Page>
+    );
+  }
   if (showMakers) {
     return (
       <Page title="Saved Makers" intro="Keep a sourcing shortlist, compare makers and start a request when you are ready.">
@@ -401,6 +414,7 @@ export default function BuyingTimeline() {
           </Link>
         ))}
         <Link to={savedMakersHref}>Saved Makers</Link>
+        <Link to={sourcingProjectsHref}>Sourcing Projects</Link>
         {marketClient && (
           <>
             <Link to="/account/journey">Live buyer workspace</Link>
