@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { Page } from "../page";
 import { stockClient } from "../stock/client";
+import { SaveMakerButton } from "../saved-maker-list";
+import { connectedMaker } from "./saved-maker-context";
 import { formatMinor } from "./catalog";
 import { publishedCatalogue, publishedPageSize, supplierReviewLabels } from "./repository";
 
@@ -72,6 +74,11 @@ export function PublishedSourcing() {
                     <h2>{marketClient && offer.product_id.startsWith("market-") ? <Link to={"/listing/shop/" + offer.product_id}>{offer.sourcing_variants.sourcing_products.name}</Link> : offer.sourcing_variants.sourcing_products.name}</h2>
                     <p>{marketClient ? <Link to={"/supplier/" + offer.sourcing_businesses.id}>{offer.sourcing_businesses.name}</Link> : offer.sourcing_businesses.name} · {supplierReviewLabels[offer.sourcing_businesses.verification] ?? "Unreviewed"}</p>
                     <p>{offer.method} · Minimum order {offer.minimum_quantity}</p>
+                    {marketClient && <SaveMakerButton maker={connectedMaker({
+                      id: offer.sourcing_businesses.id, name: offer.sourcing_businesses.name,
+                      types: offer.sourcing_businesses.roles, craft: offer.sourcing_variants.sourcing_products.name,
+                      minimum: offer.minimum_quantity, custom: offer.custom_order, pickup: offer.pickup_id ? true : undefined,
+                    }, offer.sourcing_businesses.trust_state === "verified")} />}
                     <p>{offer.unit_price_minor === null ? "Quote required" : formatMinor(offer.unit_price_minor, offer.currency)}</p>
                   </article>
                 ))}

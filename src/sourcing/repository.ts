@@ -43,7 +43,7 @@ type PublishedOffer = {
   sourcing_price_tiers?: { quantity: number; unit_price_minor: number }[];
   lead_days: number | null;
   sourcing_variants: { sourcing_products: { name: string; category_id: string; sourcing_categories?: {name:string} } };
-  sourcing_businesses: { id: string; name: string; verification: string; base_id: string };
+  sourcing_businesses: { id: string; name: string; verification: string; base_id: string; roles: string[]; trust_state: string };
 };
 
 export function publishedCatalogue(client: SupabaseClient) {
@@ -54,7 +54,7 @@ export function publishedCatalogue(client: SupabaseClient) {
         : 1;
       const start = (page - 1) * publishedPageSize;
       let query = client.from("sourcing_offers").select(
-        "id,product_id,variant_id,method,currency,unit_price_minor,minimum_quantity,pickup_id,lead_days,custom_order,shipping_countries,sourcing_variants!inner(sourcing_products!inner(name,category_id,sourcing_categories!inner(name))),sourcing_businesses!inner(id,name,verification,base_id)" + (filters.includeTiers ? ",sourcing_price_tiers(quantity,unit_price_minor)" : ""),
+        "id,product_id,variant_id,method,currency,unit_price_minor,minimum_quantity,pickup_id,lead_days,custom_order,shipping_countries,sourcing_variants!inner(sourcing_products!inner(name,category_id,sourcing_categories!inner(name))),sourcing_businesses!inner(id,name,verification,base_id,roles,trust_state)" + (filters.includeTiers ? ",sourcing_price_tiers(quantity,unit_price_minor)" : ""),
         { count: "exact" },
       ).eq("published", true).eq("sourcing_businesses.published", true)
         .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);

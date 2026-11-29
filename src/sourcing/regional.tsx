@@ -6,6 +6,9 @@ import { regionalCrafts, regionalDirectoryHref, regionalRequestHref } from "../r
 import { regionalOfferKeywords, sampleRegionalMakers } from "./regional-data";
 import { regionalLocations } from "./regional-repository";
 import { publishedCatalogue, publishedPageSize } from "./repository";
+import { SaveMakerButton } from "../saved-maker-list";
+import { savedMakersHref } from "../saved-makers";
+import { connectedMaker, regionalSampleMaker } from "./saved-maker-context";
 
 export function RegionalMakers() {
   const [params, setParams] = useSearchParams();
@@ -41,10 +44,17 @@ export function RegionalMakers() {
     ? [...new Set(results.data?.items.map((offer) => offer.sourcing_businesses.id))].map((id) => {
       const matching = results.data!.items.filter((offer) => offer.sourcing_businesses.id === id);
       const business = matching[0].sourcing_businesses;
+      const locality = localities.find((place) => place.id === business.base_id)?.name;
       return {
         id,
         name: business.name,
-        locality: localities.find((place) => place.id === business.base_id)?.name,
+        locality,
+        saved: connectedMaker({
+          id, name: business.name, state: region.state, location: [locality, region.state].filter(Boolean).join(", "),
+          craft, types: business.roles, minimum: Math.min(...matching.map((offer) => offer.minimum_quantity)),
+          custom: matching.some((offer) => offer.custom_order),
+          pickup: matching.some((offer) => offer.pickup_id) || undefined,
+        }, true, region.id),
         offers: matching.map((offer) => ({
           id: offer.id,
           name: offer.sourcing_variants.sourcing_products.name,
@@ -55,7 +65,7 @@ export function RegionalMakers() {
       };
     })
     : samples.filter((maker) => maker.craft === craft && (!locality || maker.locality === locality.name))
-      .map((maker) => ({ ...maker, offers: [{ ...maker, name: maker.craft }] }));
+      .map((maker) => ({ ...maker, saved: regionalSampleMaker(maker), offers: [{ ...maker, name: maker.craft }] }));
   const loading = Boolean(marketClient && (locations.isPending || results.isFetching));
   const failed = Boolean(marketClient && (locations.isError || results.isError));
   const request = regionalRequestHref(region.id, craft, Boolean(marketClient));
@@ -68,7 +78,10 @@ export function RegionalMakers() {
 
   return (
     <Page title="Regional Maker Discovery" label="GLOBAL ATLAS" intro="Browse regional crafts and find a maker for your sourcing request.">
-      <Link to="/sourcing">Back to Global Atlas</Link>
+      <div className="actions">
+        <Link to="/sourcing">Back to Global Atlas</Link>
+        <Link to={savedMakersHref}>Saved Makers</Link>
+      </div>
       <nav className="actions sourcing-shortcuts" aria-label="Craft regions">
         {regionalCrafts.map(({ id, state }) => (
           <Link key={id} className={id === region.id ? "button" : "outline"}
@@ -112,6 +125,7 @@ export function RegionalMakers() {
                 (marketClient ? "/supplier/" : "/sourcing/supplier/") + maker.id + "?" +
                 new URLSearchParams({ region: region.id, craft })
               }>View maker profile</Link>
+              <SaveMakerButton maker={maker.saved} />
             </article>
           ))}
         </div>

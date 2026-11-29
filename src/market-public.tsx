@@ -16,6 +16,8 @@ import { PublicReviews } from "./market-reviews";
 import { StorefrontStory } from "./market-storefront";
 import { formatMinor } from "./sourcing/catalog";
 import { publishedCatalogue, publishedPageSize } from "./sourcing/repository";
+import { SaveMakerButton } from "./saved-maker-list";
+import { connectedMaker } from "./sourcing/saved-maker-context";
 
 function Media({ path, alt }: { path: string; alt: string }) {
   const image = useQuery({
@@ -332,6 +334,14 @@ export default function SupplierPassport() {
       <div className="market-stack">
         <StorefrontStory id={supplier.id} name={supplier.name} verified={supplier.trust_state === "verified"} />
         <section className="record">
+          <SaveMakerButton maker={connectedMaker({
+            id: supplier.id, name: supplier.name, types: supplier.roles,
+            location: [supplier.sourcing_places?.name, craft?.state, supplier.sourcing_places?.country_code].filter(Boolean).join(", "),
+            state: craft?.state, craft: craft?.craft ?? offers.data?.items[0]?.sourcing_variants.sourcing_products.name,
+            minimum: craft ? undefined : offers.data?.items[0]?.minimum_quantity,
+            custom: craft ? undefined : offers.data?.items[0]?.custom_order,
+            pickup: supplier.market_locations.some(({ pickup }) => pickup) || undefined,
+          }, supplier.trust_state === "verified", craft && region ? region : undefined)} />
           {craft && region && (
             <p>
               <Link to={regionalDirectoryHref(region, craft.craft)}>Back to regional makers</Link>
