@@ -24,20 +24,13 @@ import { ShortageResolution, type Replacement } from "./shortage-resolution";
 import { readReorderSource, reorderHref, reorderSpecifications } from "./reorder-source";
 import { readSavedDesign, savedDesignsHref } from "./saved-designs";
 import { SaveDesignForm } from "./saved-design-library";
+import { journeyAction as action } from "./journey-action";
 
 type Side = "buyer" | "seller";
 type Terms = Record<
   string,
   string | number | boolean | null | { quantity: number; minor: number }[]
 >;
-async function action(command: string, payload: Record<string, unknown>) {
-  const { data, error } = await marketClient!.rpc("journey_action", {
-    command,
-    payload,
-  });
-  if (error) throw error;
-  return data as string;
-}
 
 async function validateAttachment(file: File) {
   await verifyFileHeader(file, validateUpload(file, true));
