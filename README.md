@@ -69,3 +69,7 @@ See [Brand theming](docs/BRAND-THEMING.md) and [App loading screen](docs/APP-LOA
 ### Marketplace discovery imagery
 
 See the [marketplace visual refresh](docs/MARKETPLACE-VISUAL-REFRESH.md) for campaign placements, CTA routes and the ImageGen asset inventory.
+
+### Sourcing project decisions
+
+See [Sourcing Project Decisions](docs/SOURCING-PROJECT-DECISIONS.md) for private draft, confirmation, quote revision and sample-to-order behaviour.

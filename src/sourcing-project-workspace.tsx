@@ -7,22 +7,18 @@ import { rfqDraftFields } from "./rfq-drafts";
 import { readMakerShortlist, savedMakersHref } from "./saved-makers";
 import { persistProject, projectHref, projectPayload, readProjects, sourcingProjectsHref, type SourcingProject } from "./sourcing-projects";
 import { useDemo } from "./store";
+import { ProjectDecisionPanel } from "./project-decision-panel";
+import type { DecisionMaker } from "./project-quote-decision";
 
 type SentRfq = Pick<ReturnType<typeof projectPayload>, "title" | "quantity" | "unit" | "destination" | "deadline" | "specifications" | "currency" | "custom"> & {
   id: string;
-  journey_threads: {
-    id: string;
-    invite_state: string;
-    quote_state: string;
-    latest_quote: string | null;
-    sourcing_businesses: { name: string } | null;
-  }[];
+  journey_threads: DecisionMaker[];
 };
 
 async function readSentProject(user: string, submission: string) {
   const client = marketClient!;
   const { data, error } = await client.from("journey_rfqs")
-    .select("id,title,specifications,quantity,unit,destination,deadline,currency,custom,journey_threads(id,invite_state,quote_state,latest_quote,sourcing_businesses(name))")
+    .select("id,title,specifications,quantity,unit,destination,deadline,currency,custom,journey_threads(id,business_id,invite_state,quote_state,latest_quote,selected_quote,confirmed_quote,sourcing_businesses(name,published,trust_state),journey_orders(id))")
     .eq("buyer_id", user).eq("submission", submission).maybeSingle().overrideTypes<SentRfq, { merge: false }>();
   if (error) throw error;
   if (!data) return null;
@@ -51,6 +47,21 @@ export function SourcingProjectWorkspace({ user }: { user?: string }) {
   const [connected, setConnected] = useState(() => user ? readProjects(user) : []);
   const projects = user ? connected : demo;
   const project = projects.find(({ id }) => id === projectId);
+  const recovered = useQuery({
+    queryKey: ["market", "project-decision-list", user],
+    enabled: !!user && !project,
+    queryFn: async () => {
+      const { data, error } = await marketClient!.from("journey_project_decisions")
+        .select("project_name,journey_rfqs!inner(submission,title,deadline)").eq("buyer_id", user!)
+        .order("updated_at", { ascending: false }).overrideTypes<{
+          project_name: string; journey_rfqs: { submission: string; title: string; deadline: string | null };
+        }[], { merge: false }>();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const remote = recovered.data?.filter((item) => !projects.some(({ id }) => id === item.journey_rfqs.submission)) ?? [];
+  const restored = remote.find((item) => item.journey_rfqs.submission === projectId);
   const shortlist = user ? readMakerShortlist(user).entries : demoMakers;
   function save(project: SourcingProject) {
     if (user) setConnected(persistProject(user, project));
@@ -63,6 +74,9 @@ export function SourcingProjectWorkspace({ user }: { user?: string }) {
         <Link to={sourcingProjectsHref}>All sourcing projects</Link>
         {project || projectId === "new"
           ? <ProjectEditor key={projectId} project={project} user={user} shortlist={shortlist} save={save} />
+          : restored && user ? <RecoveredProject user={user} id={projectId} name={restored.project_name} />
+          : user && recovered.isPending ? <p role="status">Looking for this project</p>
+          : user && recovered.isError ? <button className="outline" onClick={() => void recovered.refetch()}>Retry project lookup</button>
           : <p>Project unavailable in this account and browser.</p>}
       </div>
     );
@@ -71,7 +85,14 @@ export function SourcingProjectWorkspace({ user }: { user?: string }) {
     <div className="market-stack">
       <p>Project drafts are saved in this browser{user ? " for this account" : " in Demo Mode"}.</p>
       <div className="actions"><Link className="button" to={projectHref("new")}>New sourcing project</Link></div>
-      {!projects.length && <p>No sourcing projects yet.</p>}
+      {user && recovered.isError && <button className="outline" onClick={() => void recovered.refetch()}>Retry connected projects</button>}
+      {user && recovered.isPending && <p role="status">Loading connected projects</p>}
+      {!projects.length && !remote.length && (!user || recovered.isSuccess) && <p>No sourcing projects yet.</p>}
+      {remote.map(({ project_name, journey_rfqs: rfq }) => <article className="record market-stack" key={rfq.submission}>
+        <h2>{project_name}</h2><p>{rfq.title}</p>
+        {rfq.deadline && <p>Required by {rfq.deadline}</p>}
+        <Link to={projectHref(rfq.submission)}>Open project</Link>
+      </article>)}
       {projects.map((item) => (
         <article className="record market-stack" key={item.id}>
           <h2>{item.name}</h2>
@@ -82,6 +103,18 @@ export function SourcingProjectWorkspace({ user }: { user?: string }) {
       ))}
     </div>
   );
+}
+
+function RecoveredProject({ user, id, name }: { user: string; id: string; name: string }) {
+  const sent = useQuery({
+    queryKey: ["market", "sourcing-project-rfq", user, id],
+    queryFn: () => readSentProject(user, id),
+    refetchInterval: 10000,
+  });
+  if (sent.isPending) return <p role="status">Loading project</p>;
+  if (sent.isError) return <button className="outline" onClick={() => void sent.refetch()}>Retry project</button>;
+  return sent.data ? <SentProject user={user} project={id} name={name} data={sent.data} refresh={() => void sent.refetch()} />
+    : <p>Project unavailable in this account.</p>;
 }
 
 function ProjectEditor({ project, user, shortlist, save }: {
@@ -168,7 +201,7 @@ function ProjectEditor({ project, user, shortlist, save }: {
       setPending(false);
     }
   }
-  if (sent.data) return <SentProject name={project?.name ?? review?.name ?? "Sourcing project"} data={sent.data} refresh={() => void sent.refetch()} />;
+  if (sent.data && user) return <SentProject project={id} user={user} name={project?.name ?? review?.name ?? "Sourcing project"} data={sent.data} refresh={() => void sent.refetch()} />;
   if (user && project && sent.isPending) return <p role="status">Checking project status</p>;
   if (user && sent.isError) return <p role="alert">Project status could not be loaded. <button className="outline" onClick={() => void sent.refetch()}>Retry status</button></p>;
   const fields = project?.fields ?? {};
@@ -237,7 +270,8 @@ function Brief({ data }: { data: Pick<ReturnType<typeof projectPayload>, "title"
   </dl>;
 }
 
-function SentProject({ name, data, refresh }: { name: string; data: NonNullable<Awaited<ReturnType<typeof readSentProject>>>; refresh: () => void }) {
+function SentProject({ project, user, name, data, refresh }: { project: string; user: string; name: string; data: NonNullable<Awaited<ReturnType<typeof readSentProject>>>; refresh: () => void }) {
+  const [params] = useSearchParams();
   const first = data.makers[0];
   return (
     <section className="record market-stack" aria-label="Project supplier replies">
@@ -248,13 +282,14 @@ function SentProject({ name, data, refresh }: { name: string; data: NonNullable<
         <article className="record market-stack" key={maker.id}>
           <h4>{maker.sourcing_businesses?.name ?? "Maker"}</h4>
           <p>{maker.status}</p>
-          <Link to={"/account/journey?thread=" + maker.id}>Open conversation</Link>
+            <Link to={"/account/journey?" + new URLSearchParams({ thread: maker.id, project })}>Open conversation</Link>
         </article>
       ))}
       <div className="actions">
-        {first && <Link className="button" to={"/account/journey?" + new URLSearchParams({ rfq: data.id, thread: first.id, compare: "1" })}>Compare supplier quotes</Link>}
+        {first && <Link className="button" to={"/account/journey?" + new URLSearchParams({ rfq: data.id, thread: first.id, compare: "1", project })}>Compare supplier quotes</Link>}
         <button className="outline" onClick={refresh}>Refresh replies</button>
       </div>
+      <ProjectDecisionPanel user={user} project={project} name={name} makers={data.makers} requirement={data} pick={params.get("pick")} />
     </section>
   );
 }

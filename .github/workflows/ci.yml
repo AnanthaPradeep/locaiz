@@ -71,6 +71,7 @@ jobs:
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/seed-nearby-browser.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/together-rls.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/seed-journey-browser.sql
+          docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/project-quote-decision-rls.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/market-review-rls.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/market-storefront-rls.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/seller-insights-rls.sql
@@ -78,5 +79,10 @@ jobs:
           export LOCAIZ_MAILPIT_URL="$(jq -r '.MAILPIT_URL // .INBUCKET_URL // "http://127.0.0.1:54324"' <<< "$settings")"
           npm run build
           npm run test:e2e -- --grep '@stock|@market|@journey'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: project-decision-responsive
+          path: test-results/**/project-decision-*.png
+          if-no-files-found: ignore
       - if: always()
         run: supabase stop
