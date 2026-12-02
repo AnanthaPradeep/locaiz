@@ -48,6 +48,16 @@ test("demo project draft resumes and reviews the shared brief with at most three
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByLabel("Delivery destination").fill("Coimbatore");
   await expect(review).toHaveCount(0);
+  await page.getByRole("button", { name: "Save project draft" }).click();
+  const demoBrief = page.getByRole("region", { name: "Illustrative project brief" });
+  await demoBrief.getByRole("button", { name: "Edit Illustrative Brief" }).click();
+  await demoBrief.getByLabel("Specifications").fill("45 cm diameter with loop handles");
+  await demoBrief.getByRole("button", { name: "Review Illustrative Changes" }).click();
+  await expect(demoBrief).toContainText("Specifications · Changed");
+  await demoBrief.getByRole("button", { name: "Save Illustrative Revision" }).click();
+  await page.reload();
+  await expect(demoBrief).toContainText("Brief v2");
+  await expect(demoBrief).toContainText("No suppliers are contacted.");
 });
 
 test("@journey project sends one RFQ, isolates drafts and hands the current decision to sample and order", async ({ page, browser, baseURL }, testInfo) => {
@@ -113,6 +123,7 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     await seller.goto("/#/business/journey?thread=" + thread);
     await signIn(seller, "seller-b");
     await seller.getByRole("button", { name: "Accept invitation" }).click();
+    await seller.getByRole("button", { name: "Acknowledge Brief v1" }).click();
     await seller.getByLabel("Message", { exact: true }).fill("Which finish should we use?");
     await seller.getByRole("button", { name: "Ask for clarification" }).click();
     await expect(seller.getByText("Which finish should we use?")).toBeVisible();
@@ -148,6 +159,34 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     await expect(seller.getByText("Sample delivery fits our launch date.")).toHaveCount(0);
     await seller.getByText("Revise quote", { exact: true }).click();
     await seller.getByLabel("Unit price (minor units)").fill("16000");
+    const sharedBrief = page.getByRole("region", { name: "Project Brief", exact: true });
+    await sharedBrief.getByRole("button", { name: "Edit Project Brief" }).click();
+    await sharedBrief.getByLabel("Specifications", { exact: true }).fill("45 cm diameter with loop handles");
+    await sharedBrief.getByRole("button", { name: "Save Revision Draft" }).click();
+    await expect(sharedBrief.getByRole("status")).toContainText("Revision draft saved privately");
+    await sharedBrief.getByRole("button", { name: "Review Brief Changes" }).click();
+    const briefReview = sharedBrief.getByRole("region", { name: "Review Brief Changes" });
+    await expect(briefReview).toContainText("40 cm diameter");
+    await expect(briefReview).toContainText("45 cm diameter");
+    await briefReview.screenshot({ path: testInfo.outputPath("project-decision-brief-review.png") });
+    await page.route("**/rest/v1/rpc/project_brief_action", async (route) => {
+      if (route.request().method() !== "POST" || route.request().postDataJSON().command !== "publish") return route.continue();
+      const [first, retry] = await Promise.all([route.fetch(), route.fetch()]);
+      expect(first.ok() && retry.ok()).toBe(true);
+      expect(await first.json()).toEqual(await retry.json());
+      await route.fulfill({ response: first });
+    });
+    await briefReview.getByRole("button", { name: "Publish Revision" }).click();
+    await expect(sharedBrief).toContainText("Current brief v2");
+    await expect(first).toContainText("Updated quote needed");
+    await expect(makerDecision.getByRole("button", { name: "Review Preferred Quote" })).toHaveCount(0);
+    const makerBrief = seller.getByRole("region", { name: "Shared project brief" });
+    await makerBrief.getByRole("button", { name: "Acknowledge Brief v2" }).click();
+    await expect(seller.getByLabel("Unit price (minor units)")).toHaveValue("16000");
+    await expect(seller.getByRole("button", { name: "Send revision" })).toBeDisabled();
+    await seller.getByRole("button", { name: "Use Current Brief with These Inputs" }).click();
+    await expect(first).toContainText("Acknowledged v2");
+    await expect(second).toContainText("Awaiting acknowledgement");
     await seller.getByRole("button", { name: "Send revision" }).click();
     await expect(seller.getByText(/Revision 2 ·/)).toBeVisible();
     await replies.getByRole("button", { name: "Refresh replies" }).click();

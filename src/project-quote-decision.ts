@@ -22,6 +22,7 @@ export type Decision = {
 };
 
 export type DecisionQuote = {
+  brief_revision_id?: string;
   id: string; thread_id: string; revision: number; currency: string; unit_minor: number; moq: number;
   tiers: { quantity: number; minor: number }[]; shipping_minor: number | null; tax_minor: number | null;
   duties_minor: number | null; other_minor: number | null; production_days: number; transit_days: number | null;
@@ -33,6 +34,7 @@ export type DecisionMaker = {
   latest_quote: string | null; selected_quote: string | null; confirmed_quote: string | null;
   sourcing_businesses: { name: string; published: boolean; trust_state: string } | null;
   journey_orders?: { id: string } | null;
+  journey_samples?: { id: string }[];
 };
 
 export type DecisionRequirement = {
@@ -40,10 +42,11 @@ export type DecisionRequirement = {
   specifications: string; custom: boolean;
 };
 
-export function quoteAvailability(maker: DecisionMaker, quote: DecisionQuote, now: number) {
+export function quoteAvailability(maker: DecisionMaker, quote: DecisionQuote, now: number, currentBrief?: string) {
   if (maker.id !== quote.thread_id) return "Unavailable";
   if (maker.quote_state === "withdrawn") return "Quote withdrawn";
   if (maker.quote_state === "declined") return "Quote declined";
+  if (currentBrief && quote.brief_revision_id !== currentBrief) return "Updated quote needed";
   if (maker.latest_quote !== quote.id) return "Quote revised";
   if (Date.parse(quote.expires_at) <= now) return "Quote expired";
   if (maker.invite_state !== "accepted" || !["submitted", "revised", "under_discussion", "selected", "confirmed"].includes(maker.quote_state)

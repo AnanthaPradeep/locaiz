@@ -28,6 +28,7 @@ describe("sourcing project decisions", () => {
 
   it("distinguishes current, revised, expired, unavailable, withdrawn and declined offers", () => {
     expect(quoteAvailability(maker, quote, +now)).toBe("Current and available");
+    expect(quoteAvailability(maker, { ...quote, brief_revision_id: thread }, +now, quoteId)).toBe("Updated quote needed");
     expect(quoteAvailability({ ...maker, latest_quote: thread }, quote, +now)).toBe("Quote revised");
     expect(quoteAvailability(maker, { ...quote, expires_at: now.toISOString() }, +now)).toBe("Quote expired");
     expect(quoteAvailability({ ...maker, id: quoteId }, quote, +now)).toBe("Unavailable");
