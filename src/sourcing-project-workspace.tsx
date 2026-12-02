@@ -334,7 +334,12 @@ function SentProject({ project, user, name, data, refresh }: { project: string; 
       ))}
       <div className="actions">
         {first && <Link className="button" to={"/account/journey?" + new URLSearchParams({ rfq: data.id, thread: first.id, compare: "1", project })}>Compare supplier quotes</Link>}
-        <button className="outline" onClick={refresh}>Refresh replies</button>
+        <button className="outline" onClick={() => {
+          refresh();
+          void revisions.refetch();
+          if (current) void updates.refetch();
+          if (quoteIds.length) void quotes.refetch();
+        }}>Refresh replies</button>
       </div>
       {current && <ProjectDecisionPanel user={user} project={project} name={name} makers={data.makers} requirement={data} pick={params.get("pick")} currentBrief={current.id} />}
     </section>

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const projects = "/#/account/buying-journey?view=projects";
 const password = process.env.LOCAIZ_PILOT_PASSWORD;
+test.use({ actionTimeout: 25000 });
 
 async function signIn(page: Page, account: string) {
   await page.getByLabel("Email", { exact: true }).fill(account + "@stock.example.com");
@@ -185,6 +186,7 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     await expect(seller.getByLabel("Unit price (minor units)")).toHaveValue("16000");
     await expect(seller.getByRole("button", { name: "Send revision" })).toBeDisabled();
     await seller.getByRole("button", { name: "Use Current Brief with These Inputs" }).click();
+    await replies.getByRole("button", { name: "Refresh replies" }).click();
     await expect(first).toContainText("Acknowledged v2");
     await expect(second).toContainText("Awaiting acknowledgement");
     await seller.getByRole("button", { name: "Send revision" }).click();

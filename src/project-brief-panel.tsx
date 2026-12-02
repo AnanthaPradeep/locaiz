@@ -167,7 +167,7 @@ function BriefSnapshot({ brief }: { brief: Brief }) {
 export function BriefFields({ brief }: { brief: Brief }) {
   return <>
     <label>Requirement title<input name="title" defaultValue={brief.title} required minLength={3} maxLength={120} /></label>
-    <label>Specifications<textarea name="specifications" defaultValue={briefNotes(brief)} maxLength={3000} /></label>
+    <label>Specifications<textarea aria-label="Specifications" name="specifications" defaultValue={briefNotes(brief)} maxLength={3000} /></label>
     <div className="market-grid">
       <label>Quantity<input type="number" name="quantity" min={1} max={1000000} required defaultValue={brief.quantity} /></label>
       <label>Unit<select name="unit" defaultValue={brief.unit}><option>units</option><option>sets</option><option>pairs</option></select></label>
