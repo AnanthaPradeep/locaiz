@@ -13,3 +13,7 @@ Connected stock pilot shops can set inventory and pickup windows from assigned s
 ## Run connected checks
 
 Use the CI workflow as the reference for disposable Supabase setup and seeded accounts. CI applies the migrations, runs the SQL isolation and concurrency checks, loads the browser-only supplier fixture, and runs connected Playwright tests. In a public Pages build without connected settings, the workspace directs users to Demo Mode.
+
+## Sourcing project handoff
+
+[Project quote decisions](SOURCING-PROJECT-DECISIONS.md) use the existing quote selection and [sample and order workflow](PROJECT-ORDER-HANDOFF.md). Confirmation records buyer selection. Supplier term confirmation, required sample approval and explicit order creation follow as separate actions.

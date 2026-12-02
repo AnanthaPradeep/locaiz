@@ -141,3 +141,7 @@ Global Atlas offers, Regional Maker Discovery and supplier profiles can save one
 ### Sourcing projects and multi-maker RFQs
 
 My Buying Journey groups one shared brief and up to three Saved Makers in each sourcing project. Drafts and project names stay in the current browser, partitioned by signed-in account. Demo Mode supports draft and review. Connected review previews the recipients and shared fields, then uses the existing idempotent RFQ action to send once and the buyer's own RFQ data to recover its status. Individual replies and quote comparison reuse the existing supplier conversations. Saved Makers notes are not included in the RFQ.
+
+### Sourcing Project Decision and Order Handoff
+
+Connected buyers can save one private decision per project RFQ, compare quote revisions, explicitly select the current quote, and follow the selected sample, order and fulfilment. Decisions with an RFQ restore across authenticated devices. The public demo retains browser-local project drafting and review.

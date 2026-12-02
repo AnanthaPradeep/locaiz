@@ -50,9 +50,9 @@ test("demo project draft resumes and reviews the shared brief with at most three
   await expect(review).toHaveCount(0);
 });
 
-test("@journey project sends one RFQ, isolates draft visibility and tracks replies per maker", async ({ page, browser, baseURL }) => {
+test("@journey project sends one RFQ, isolates drafts and hands the current decision to sample and order", async ({ page, browser, baseURL }, testInfo) => {
   test.skip(!password || process.env.VITE_MARKETPLACE_FOUNDATION !== "1", "Requires disposable Supabase");
-  test.setTimeout(150000);
+  test.setTimeout(240000);
   await page.goto(projects);
   await signIn(page, "buyer-a");
   await expect(page.getByRole("link", { name: "New sourcing project" })).toBeVisible();
@@ -105,7 +105,9 @@ test("@journey project sends one RFQ, isolates draft visibility and tracks repli
   expect(submissions).toBe(1);
   const first = replies.getByRole("article").filter({ hasText: "Journey Browser Supplier" });
   const second = replies.getByRole("article").filter({ hasText: "Regional Browser Maker" });
-  const thread = (await first.getByRole("link", { name: "Open conversation" }).getAttribute("href"))!.split("thread=")[1];
+  const conversation = (await first.getByRole("link", { name: "Open conversation" }).getAttribute("href"))!;
+  const thread = new URLSearchParams(conversation.split("?")[1]).get("thread");
+  expect(thread).toBeTruthy();
   const seller = await browser.newPage({ baseURL });
   try {
     await seller.goto("/#/business/journey?thread=" + thread);
@@ -121,6 +123,12 @@ test("@journey project sends one RFQ, isolates draft visibility and tracks repli
     await seller.getByLabel("Unit price (minor units)").fill("15000");
     await seller.getByLabel("Minimum order quantity").fill("10");
     await seller.getByLabel("Production days").fill("3");
+    await seller.getByLabel("Transit days").fill("2");
+    for (const fee of ["Shipping", "Tax", "Duties", "Other fees"]) await seller.getByLabel(fee + " (minor units)", { exact: true }).fill("0");
+    await seller.getByLabel("Can fulfill at the requested destination").check();
+    await seller.getByLabel("Sample cost (minor units)").fill("500");
+    await seller.getByLabel("Sample lead time (days)").fill("2");
+    await seller.getByLabel("Sample delivery option").selectOption("Pickup");
     await seller.getByLabel("Expires").fill(new Date(Date.now() + 86400000).toISOString().slice(0, 16));
     await seller.getByRole("button", { name: "Send quote", exact: true }).click();
     await expect(seller.getByText("Revise quote", { exact: true })).toBeVisible();
@@ -130,6 +138,77 @@ test("@journey project sends one RFQ, isolates draft visibility and tracks repli
     await replies.getByRole("link", { name: "Compare supplier quotes" }).click();
     await expect(page).toHaveURL(/compare=1/);
     await expect(page.getByRole("region", { name: "Supplier quote comparison" })).toBeVisible();
+    await page.getByRole("link", { name: "Choose for Project" }).click();
+    const makerDecision = page.getByRole("region", { name: "Maker Decision" });
+    await makerDecision.getByLabel("Why are you choosing this maker?").fill("Sample delivery fits our launch date.");
+    await makerDecision.getByRole("button", { name: "Save Decision Draft" }).click();
+    await expect(makerDecision.getByText("Decision draft saved privately. The supplier has not been notified.")).toBeVisible();
+    await seller.reload();
+    await expect(seller.getByRole("button", { name: "Confirm quoted terms" })).toHaveCount(0);
+    await expect(seller.getByText("Sample delivery fits our launch date.")).toHaveCount(0);
+    await seller.getByText("Revise quote", { exact: true }).click();
+    await seller.getByLabel("Unit price (minor units)").fill("16000");
+    await seller.getByRole("button", { name: "Send revision" }).click();
+    await expect(seller.getByText(/Revision 2 ·/)).toBeVisible();
+    await replies.getByRole("button", { name: "Refresh replies" }).click();
+    const changes = makerDecision.getByRole("region", { name: "Quote revision changes" });
+    await expect(changes.getByText("Quoted unit price · Changed").first()).toBeVisible();
+    await expect(makerDecision.getByRole("button", { name: "Review Preferred Quote" })).toHaveCount(0);
+    for (const width of [360, 390, 768, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if ([390, 1440].includes(width)) await changes.screenshot({ path: testInfo.outputPath("project-decision-" + width + ".png") });
+    }
+    await makerDecision.getByRole("button", { name: "Review Latest Quote" }).click();
+    await makerDecision.getByRole("button", { name: "Save Decision Draft" }).click();
+    await makerDecision.getByRole("button", { name: "Review Preferred Quote" }).click();
+    await page.route("**/rest/v1/rpc/project_quote_decision", async (route) => {
+      if (route.request().method() !== "POST" || route.request().postDataJSON().command !== "confirm") return route.continue();
+      const [first, retry] = await Promise.all([route.fetch(), route.fetch()]);
+      expect(first.ok() && retry.ok()).toBe(true);
+      expect(await first.json()).toEqual(await retry.json());
+      await route.fulfill({ response: first });
+    });
+    await makerDecision.getByRole("button", { name: "Confirm Preferred Quote", exact: true }).click();
+    const handoff = page.getByRole("region", { name: "Selected Maker & Order Progress" });
+    await expect(handoff).toContainText("Waiting for supplier confirmation.");
+    await seller.reload();
+    await seller.getByRole("button", { name: "Confirm quoted terms" }).click();
+    await expect(seller.getByText(/Quote confirmed/)).toBeVisible();
+    await handoff.getByRole("link", { name: "Request Sample" }).click();
+    const sample = page.getByRole("region", { name: "Sample approval" });
+    const sellerSample = seller.getByRole("region", { name: "Sample approval" });
+    await sample.getByText("Review sample request", { exact: true }).click();
+    await sample.getByRole("button", { name: "Confirm sample request" }).click();
+    await expect(sample).toContainText("Sample status: Requested");
+    await seller.reload();
+    await sellerSample.getByRole("button", { name: "Mark sample preparing" }).click();
+    await sellerSample.getByRole("button", { name: "Mark sample ready for pickup" }).click();
+    await page.reload();
+    await sample.getByRole("button", { name: "Mark sample received" }).click();
+    await sample.getByRole("button", { name: "Approve sample", exact: true }).click();
+    await expect(sample).toContainText("Sample status: Approved");
+    await page.getByRole("link", { name: "Return to Project" }).click();
+    await expect(handoff).toContainText("Approved by buyer");
+    await handoff.getByRole("link", { name: "Continue to Order" }).click();
+    await page.getByRole("button", { name: "Confirm and create order" }).click();
+    await expect(page.getByRole("region", { name: "Approved sample on order" })).toContainText("Quote revision 2");
+    await page.getByRole("link", { name: "Return to Project" }).click();
+    await expect(handoff.getByRole("link", { name: "View Order", exact: true })).toBeVisible();
+    await handoff.getByRole("link", { name: "Track Production" }).click();
+    await expect(page.locator("#project-handoff-production")).toBeFocused();
+    await page.getByRole("link", { name: "Return to Project" }).click();
+    await handoff.getByRole("link", { name: "View Delivery" }).click();
+    await expect(page.locator("#project-handoff-delivery")).toBeFocused();
+    const recovered = await browser.newPage({ baseURL });
+    try {
+      await recovered.goto(draftUrl);
+      await signIn(recovered, "buyer-a");
+      await expect(recovered.getByRole("link", { name: "View Order", exact: true })).toBeVisible();
+      await expect(recovered.getByText("Private reason: Sample delivery fits our launch date.")).toBeVisible();
+    } finally {
+      await recovered.close();
+    }
   } finally {
     await seller.close();
   }

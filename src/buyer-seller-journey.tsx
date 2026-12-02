@@ -25,6 +25,7 @@ import { readReorderSource, reorderHref, reorderSpecifications } from "./reorder
 import { readSavedDesign, savedDesignsHref } from "./saved-designs";
 import { SaveDesignForm } from "./saved-design-library";
 import { journeyAction as action } from "./journey-action";
+import { projectHref } from "./sourcing-projects";
 
 type Side = "buyer" | "seller";
 type Terms = Record<
@@ -703,6 +704,9 @@ function ThreadDetail({
   notifications: JourneyEvent[];
 }) {
   const { id, journey_rfqs: requirement } = thread;
+  const [projectParams] = useSearchParams();
+  const project = side === "buyer" ? projectParams.get("project") : null;
+  const step = project ? projectParams.get("step") : null;
   const mutation = useMarketMutation();
   const originalOrder = useQuery({
     queryKey: ["market", "reorder-reference", user, requirement.source_order_id],
@@ -801,6 +805,16 @@ function ThreadDetail({
     latest && new Date(latest.expires_at).getTime() > Date.now() && !order;
   const sample = details.data?.samples[0];
   const sampleQuantity = requestedSample(requirement.specifications);
+  const approvedProjectSample = !project || !sampleQuantity || details.data?.samples.some((item) => item.quote_revision === latest?.revision && item.status === "approved");
+  useEffect(() => {
+    if (!step || !details.data) return;
+    const element = document.getElementById("project-handoff-" + step);
+    if (element) {
+      if (element instanceof HTMLDetailsElement) element.open = true;
+      element.focus({ preventScroll: true });
+      element.scrollIntoView({ block: "start" });
+    }
+  }, [step, details.isSuccess, id, details.data]);
   const sampleTerms = splitSampleQuote(latest?.custom_terms);
   const sampleOffer = actionable && latest && sampleQuantity && sampleTerms.cost &&
       thread.invite_state === "accepted" && !["withdrawn", "declined"].includes(thread.quote_state)
@@ -1070,7 +1084,10 @@ function ThreadDetail({
                 customRequested={requirement.custom}
               />
             )}
-          <SampleHandoff thread={id} side={side} samples={details.data.samples} offer={sampleOffer} />
+          {project && <Link to={projectHref(project)}>Return to Project</Link>}
+          <div id="project-handoff-sample" tabIndex={-1}>
+            <SampleHandoff thread={id} side={side} samples={details.data.samples} offer={sampleOffer} />
+          </div>
           {latest && (
             <div className="journey-panel">
               <h3>Quote revisions</h3>
@@ -1156,13 +1173,13 @@ function ThreadDetail({
               </div>
               {side === "buyer" &&
                 actionable &&
-                thread.quote_state === "confirmed" && sample && sample.status !== "approved" && (
+                thread.quote_state === "confirmed" && ((sample && sample.status !== "approved") || !approvedProjectSample) && (
                   <p>Approve the current sample before creating the bulk order.</p>
                 )}
               {side === "buyer" &&
                 actionable &&
-                thread.quote_state === "confirmed" && (!sample || sample.status === "approved") && (
-                  <details>
+                thread.quote_state === "confirmed" && (!sample || sample.status === "approved") && approvedProjectSample && (
+                  <details id="project-handoff-order" tabIndex={-1}>
                     <summary>Review and create order</summary>
                     <p>
                       Creates an order for {requirement.quantity}{" "}
@@ -1196,7 +1213,7 @@ function ThreadDetail({
             </div>
           )}
           {order && (
-            <div className="journey-panel">
+            <div className="journey-panel" id="project-handoff-order" tabIndex={-1}>
               <h3>Order {order.id.slice(0, 8)}</h3>
               {order.terms.approvedSample && (
                 <section aria-label="Approved sample on order">
@@ -1212,15 +1229,15 @@ function ThreadDetail({
                 Expected by {order.terms.estimatedDate} · Payment status
                 unrecorded
               </p>
-              <ProductionTracker
+              <div id="project-handoff-production" tabIndex={-1}><ProductionTracker
                 thread={id}
                 quantity={Number.isInteger(trackedQuantity) && trackedQuantity > 0 ? trackedQuantity : requirement.quantity}
                 original={order.original_ready_date}
                 updates={production}
                 editable={side === "seller" && Number.isInteger(trackedQuantity) && trackedQuantity > 0 &&
                   ["confirmed", "preparing"].includes(order.status)}
-              />
-              <OrderDelivery
+              /></div>
+              <div id="project-handoff-delivery" tabIndex={-1}><OrderDelivery
                 key={order.id}
                 thread={id}
                 side={side}
@@ -1230,7 +1247,7 @@ function ThreadDetail({
                 canHandoff={side === "seller" && !handoff && order.status === "preparing" &&
                   Number.isInteger(trackedQuantity) && trackedQuantity > 0 &&
                   (!production.length || production[0].stage === "packed")}
-              />
+              /></div>
               <ShortageResolution thread={id} side={side} status={order.status} handoff={handoff} replacements={replacements} />
               {side === "buyer" && order.status === "completed" && <ReviewPurchase order={order.id} product={Boolean(requirement.product_id)} />}
               {side === "buyer" && order.status === "completed" && (
@@ -1538,6 +1555,7 @@ function Journey({ user, side }: { user: string; side: Side }) {
 
 function LiveComparison({ user, thread }: { user: string; thread: Thread }) {
   const [params] = useSearchParams();
+  const project = params.get("project");
   const [open, setOpen] = useState(params.get("compare") === "1");
   const [differences, setDifferences] = useState(false);
   const requirement = thread.journey_rfqs;
@@ -1699,7 +1717,10 @@ function LiveComparison({ user, thread }: { user: string; thread: Thread }) {
                 differences={differences}
                 heading={(item) => item.sourcing_businesses?.name ?? "Supplier"}
                 actions={(item) => (
-                  <Link to={"?thread=" + item.id}>Review quote</Link>
+                  <div className="actions">
+                    <Link to={"?thread=" + item.id + (project ? "&project=" + encodeURIComponent(project) : "")}>Review quote</Link>
+                    {project && <Link to={projectHref(project) + "&pick=" + encodeURIComponent(item.quote.id)}>Choose for Project</Link>}
+                  </div>
                 )}
               />
             </>
