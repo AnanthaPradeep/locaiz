@@ -17,3 +17,7 @@ Use the CI workflow as the reference for disposable Supabase setup and seeded ac
 ## Sourcing project handoff
 
 [Project quote decisions](SOURCING-PROJECT-DECISIONS.md) use the existing quote selection and [sample and order workflow](PROJECT-ORDER-HANDOFF.md). Confirmation records buyer selection. Supplier term confirmation, required sample approval and explicit order creation follow as separate actions.
+
+## Shared brief revisions
+
+See [Sourcing brief revisions](SOURCING-BRIEF-REVISIONS.md) for version history, private drafts, maker acknowledgement and quote eligibility.

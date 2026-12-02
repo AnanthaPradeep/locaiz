@@ -7,6 +7,7 @@ import { persist } from "zustand/middleware";
 import type { SourcingRequest } from "./sourcing/catalog";
 import { emptyShortlist, type MakerShortlist } from "./saved-makers";
 import { upsertProject, type SourcingProject } from "./sourcing-projects";
+import type { BriefRevision } from "./project-brief";
 
 export type RequirementDetails = QuoteContext & { budget?: number; budgetCurrency?: string; specifications?: string; buyerIntent?: BuyerIntent };
 export type QuoteDecision = {
@@ -38,6 +39,8 @@ type Collection =
   | "createdGroups";
 type DemoState = Record<Collection, Activity[]> & {
   sourcingProjects: SourcingProject[];
+  demoBriefRevisions: Record<string, BriefRevision[]>;
+  saveDemoBriefRevisions: (id: string, revisions: BriefRevision[]) => void;
   saveSourcingProject: (project: SourcingProject) => void;
   makerShortlist: MakerShortlist;
   updateMakerShortlist: (update: (value: MakerShortlist) => MakerShortlist) => void;
@@ -91,6 +94,8 @@ export const useDemo = create<DemoState>()(
   persist(
     (set) => ({
       sourcingProjects: [],
+      demoBriefRevisions: {},
+      saveDemoBriefRevisions: (id, revisions) => set((state) => ({ demoBriefRevisions: { ...state.demoBriefRevisions, [id]: revisions } })),
       saveSourcingProject: (project) => set((state) => ({ sourcingProjects: upsertProject(state.sourcingProjects, project) })),
       makerShortlist: emptyShortlist,
       updateMakerShortlist: (update) => set((state) => ({ makerShortlist: update(state.makerShortlist) })),

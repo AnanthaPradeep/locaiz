@@ -9,6 +9,8 @@ import { persistProject, projectHref, projectPayload, readProjects, sourcingProj
 import { useDemo } from "./store";
 import { ProjectDecisionPanel } from "./project-decision-panel";
 import type { DecisionMaker } from "./project-quote-decision";
+import { DemoBriefPanel, ProjectBriefPanel, useBriefRevisions, useBriefUpdates } from "./project-brief-panel";
+import type { Brief as SharedBrief } from "./project-brief";
 
 type SentRfq = Pick<ReturnType<typeof projectPayload>, "title" | "quantity" | "unit" | "destination" | "deadline" | "specifications" | "currency" | "custom"> & {
   id: string;
@@ -18,7 +20,7 @@ type SentRfq = Pick<ReturnType<typeof projectPayload>, "title" | "quantity" | "u
 async function readSentProject(user: string, submission: string) {
   const client = marketClient!;
   const { data, error } = await client.from("journey_rfqs")
-    .select("id,title,specifications,quantity,unit,destination,deadline,currency,custom,journey_threads(id,business_id,invite_state,quote_state,latest_quote,selected_quote,confirmed_quote,sourcing_businesses(name,published,trust_state),journey_orders(id))")
+    .select("id,title,specifications,quantity,unit,destination,deadline,currency,custom,journey_threads(id,business_id,invite_state,quote_state,latest_quote,selected_quote,confirmed_quote,sourcing_businesses(name,published,trust_state),journey_orders(id),journey_samples(id))")
     .eq("buyer_id", user).eq("submission", submission).maybeSingle().overrideTypes<SentRfq, { merge: false }>();
   if (error) throw error;
   if (!data) return null;
@@ -51,13 +53,24 @@ export function SourcingProjectWorkspace({ user }: { user?: string }) {
     queryKey: ["market", "project-decision-list", user],
     enabled: !!user && !project,
     queryFn: async () => {
-      const { data, error } = await marketClient!.from("journey_project_decisions")
+      type ProjectRow = { submission: string; title: string; deadline: string | null };
+      const client = marketClient!;
+      const [decisions, published, drafts] = await Promise.all([
+        client.from("journey_project_decisions")
         .select("project_name,journey_rfqs!inner(submission,title,deadline)").eq("buyer_id", user!)
-        .order("updated_at", { ascending: false }).overrideTypes<{
-          project_name: string; journey_rfqs: { submission: string; title: string; deadline: string | null };
-        }[], { merge: false }>();
-      if (error) throw error;
-      return data;
+        .order("updated_at", { ascending: false }).overrideTypes<{ project_name: string; journey_rfqs: ProjectRow }[], { merge: false }>(),
+        client.from("journey_rfqs").select("submission,title,deadline").eq("buyer_id", user!).eq("brief_managed", true)
+          .order("created_at", { ascending: false }).overrideTypes<ProjectRow[], { merge: false }>(),
+        client.from("journey_brief_drafts").select("journey_rfqs!inner(submission,title,deadline)").eq("buyer_id", user!)
+          .overrideTypes<{ journey_rfqs: ProjectRow }[], { merge: false }>(),
+      ]);
+      if (decisions.error || published.error || drafts.error) throw decisions.error ?? published.error ?? drafts.error;
+      const result = new Map<string, { project_name: string; journey_rfqs: ProjectRow }>();
+      for (const rfq of [...published.data, ...drafts.data.map(({ journey_rfqs }) => journey_rfqs)]) {
+        result.set(rfq.submission, { project_name: rfq.title, journey_rfqs: rfq });
+      }
+      for (const item of decisions.data) result.set(item.journey_rfqs.submission, item);
+      return [...result.values()];
     },
   });
   const remote = recovered.data?.filter((item) => !projects.some(({ id }) => id === item.journey_rfqs.submission)) ?? [];
@@ -190,7 +203,7 @@ function ProjectEditor({ project, user, shortlist, save }: {
     setError("");
     try {
       save(review);
-      await journeyAction("submit_rfq", projectPayload(review));
+      await journeyAction("submit_rfq", { ...projectPayload(review), sharedBrief: true });
       await cache.invalidateQueries({ queryKey: ["market"] });
       if (!project) setParams({ view: "projects", project: id }, { replace: true });
     } catch (cause) {
@@ -205,6 +218,10 @@ function ProjectEditor({ project, user, shortlist, save }: {
   if (user && project && sent.isPending) return <p role="status">Checking project status</p>;
   if (user && sent.isError) return <p role="alert">Project status could not be loaded. <button className="outline" onClick={() => void sent.refetch()}>Retry status</button></p>;
   const fields = project?.fields ?? {};
+  let demoBrief: SharedBrief | undefined;
+  if (!user && project) {
+    try { demoBrief = projectPayload(project); } catch { /* A partial draft has no illustrative published brief. */ }
+  }
   return (
     <div className="market-stack">
       <h2>{project?.name ?? "New sourcing project"}</h2>
@@ -255,6 +272,7 @@ function ProjectEditor({ project, user, shortlist, save }: {
         <Brief data={projectPayload(review)} />
         {user && <button type="button" className="button" onClick={() => void send()} disabled={pending}>{pending ? "Sending RFQ…" : "Confirm and send RFQ"}</button>}
       </section>}
+      {demoBrief && <DemoBriefPanel project={id} initial={demoBrief} />}
     </div>
   );
 }
@@ -272,24 +290,58 @@ function Brief({ data }: { data: Pick<ReturnType<typeof projectPayload>, "title"
 
 function SentProject({ project, user, name, data, refresh }: { project: string; user: string; name: string; data: NonNullable<Awaited<ReturnType<typeof readSentProject>>>; refresh: () => void }) {
   const [params] = useSearchParams();
+  const revisions = useBriefRevisions(data.id, user);
+  const current = revisions.data?.[0];
+  const updates = useBriefUpdates(user, current?.id);
   const first = data.makers[0];
+  const locked = data.makers.find((maker) => maker.selected_quote || maker.confirmed_quote || maker.journey_orders || maker.journey_samples?.length);
+  const quoteIds = data.makers.flatMap((maker) => maker.latest_quote ? [maker.latest_quote] : []);
+  const quotes = useQuery({
+    queryKey: ["market", "project-brief-maker-quotes", user, quoteIds],
+    enabled: !!quoteIds.length,
+    queryFn: async () => {
+      const { data, error } = await marketClient!.from("journey_quote_revisions").select("id,revision,brief_revision_id,expires_at").in("id", quoteIds);
+      if (error) throw error;
+      return data;
+    },
+  });
   return (
     <section className="record market-stack" aria-label="Project supplier replies">
       <h2>{name}</h2>
       <Brief data={data} />
+      {revisions.isError && <button className="outline" onClick={() => void revisions.refetch()}>Retry brief history</button>}
+      {current && <ProjectBriefPanel user={user} project={project} rfq={data.id} revisions={revisions.data!}
+        locked={!!locked} conversation={locked && "/account/journey?" + new URLSearchParams({ thread: locked.id, project })} />}
       <h3>Maker replies</h3>
+      {current && <h4>Maker Responses to Brief v{current.version}</h4>}
       {data.makers.map((maker) => (
         <article className="record market-stack" key={maker.id}>
           <h4>{maker.sourcing_businesses?.name ?? "Maker"}</h4>
           <p>{maker.status}</p>
+            {current && <p>{updates.data?.find(({ thread_id }) => thread_id === maker.id)?.acknowledged_at
+              ? "Acknowledged v" + current.version + " · " + new Date(updates.data.find(({ thread_id }) => thread_id === maker.id)!.acknowledged_at!).toLocaleString()
+              : updates.data?.some(({ thread_id }) => thread_id === maker.id) ? "Update sent · Awaiting acknowledgement"
+              : updates.isSuccess ? maker.invite_state === "declined" ? "Invitation declined" : "Awaiting acknowledgement" : "Checking acknowledgement"}</p>}
+            {quotes.data?.filter(({ id }) => id === maker.latest_quote).map((quote) => <p key={quote.id}>
+              Quote revision {quote.revision} · Based on brief v{revisions.data?.find(({ id }) => id === quote.brief_revision_id)?.version ?? "–"}
+              {current && (quote.brief_revision_id !== current.id ? " · Updated quote needed"
+                : Date.parse(quote.expires_at) <= Date.now() ? " · Quote expired"
+                : ["withdrawn", "declined"].includes(maker.quote_state) ? " · Quote unavailable" : " · Quote updated")}
+              {" · Valid until " + new Date(quote.expires_at).toLocaleString()}
+            </p>)}
             <Link to={"/account/journey?" + new URLSearchParams({ thread: maker.id, project })}>Open conversation</Link>
         </article>
       ))}
       <div className="actions">
         {first && <Link className="button" to={"/account/journey?" + new URLSearchParams({ rfq: data.id, thread: first.id, compare: "1", project })}>Compare supplier quotes</Link>}
-        <button className="outline" onClick={refresh}>Refresh replies</button>
+        <button className="outline" onClick={() => {
+          refresh();
+          void revisions.refetch();
+          if (current) void updates.refetch();
+          if (quoteIds.length) void quotes.refetch();
+        }}>Refresh replies</button>
       </div>
-      <ProjectDecisionPanel user={user} project={project} name={name} makers={data.makers} requirement={data} pick={params.get("pick")} />
+      {current && <ProjectDecisionPanel user={user} project={project} name={name} makers={data.makers} requirement={data} pick={params.get("pick")} currentBrief={current.id} />}
     </section>
   );
 }

@@ -9,15 +9,15 @@ import { productionStages, type ProductionUpdate } from "./production-tracker";
 import { SampleDetails, sampleStatus, type JourneySample } from "./sample-handoff";
 import { formatMinor } from "./sourcing/catalog";
 
-const quoteFields = "id,thread_id,revision,currency,unit_minor,moq,tiers,shipping_minor,tax_minor,duties_minor,other_minor,production_days,transit_days,delivery_supported,method,custom_terms,expires_at";
+const quoteFields = "id,thread_id,revision,currency,unit_minor,moq,tiers,shipping_minor,tax_minor,duties_minor,other_minor,production_days,transit_days,delivery_supported,method,custom_terms,expires_at,brief_revision_id";
 const decisionFields = "project_name,thread_id,quote_id,quote_revision,private_reason,updated_at,confirmed_at,requirement";
 type StoredDecision = Decision & { requirement: DecisionRequirement };
 
 export const projectConversation = (project: string, thread: string, step?: string) =>
   "/account/journey?" + new URLSearchParams({ thread, project, ...(step && { step }) });
 
-export function ProjectDecisionPanel({ user, project, name, makers, requirement, pick }: {
-  user: string; project: string; name: string; makers: DecisionMaker[]; requirement: DecisionRequirement; pick?: string | null;
+export function ProjectDecisionPanel({ user, project, name, makers, requirement, pick, currentBrief }: {
+  user: string; project: string; name: string; makers: DecisionMaker[]; requirement: DecisionRequirement; pick?: string | null; currentBrief?: string;
 }) {
   const decision = useQuery({
     queryKey: ["market", "project-decision", user, requirement.id],
@@ -50,13 +50,13 @@ export function ProjectDecisionPanel({ user, project, name, makers, requirement,
     }}>Retry maker decision</button>}
     {decision.isSuccess && (!ids.length || quotes.isSuccess) && <DecisionEditor
       key={pick ?? "project"} project={project} name={name} makers={makers} requirement={requirement}
-      decision={decision.data} quotes={quotes.data ?? []} pick={pick} user={user} />}
+      decision={decision.data} quotes={quotes.data ?? []} pick={pick} user={user} currentBrief={currentBrief} />}
   </section>;
 }
 
-function DecisionEditor({ user, project, name, makers, requirement, decision, quotes, pick }: {
+function DecisionEditor({ user, project, name, makers, requirement, decision, quotes, pick, currentBrief }: {
   user: string; project: string; name: string; makers: DecisionMaker[]; requirement: DecisionRequirement;
-  decision: StoredDecision | null; quotes: DecisionQuote[]; pick?: string | null;
+  decision: StoredDecision | null; quotes: DecisionQuote[]; pick?: string | null; currentBrief?: string;
 }) {
   const mutation = useMarketMutation();
   const cache = useQueryClient();
@@ -70,8 +70,8 @@ function DecisionEditor({ user, project, name, makers, requirement, decision, qu
   const active = !!decision?.confirmed_at && savedMaker?.selected_quote === decision.quote_id;
   const selected = quotes.find(({ id }) => id === (choice || decision?.quote_id));
   const maker = makers.find(({ id }) => id === selected?.thread_id);
-  const available = selected && maker && quoteAvailability(maker, selected, now) === "Current and available";
-  const savedStatus = saved && savedMaker ? quoteAvailability(savedMaker, saved, now) : undefined;
+  const available = selected && maker && quoteAvailability(maker, selected, now, currentBrief) === "Current and available";
+  const savedStatus = saved && savedMaker ? quoteAvailability(savedMaker, saved, now, currentBrief) : undefined;
   const changed = decision && (["quantity", "unit", "destination", "deadline", "specifications", "custom", "title"] as const)
     .some((key) => decision.requirement[key] !== requirement[key]);
   const latest = quotes.find(({ id }) => id === savedMaker?.latest_quote);
@@ -109,13 +109,13 @@ function DecisionEditor({ user, project, name, makers, requirement, decision, qu
     </ol>
     {saved && savedMaker && <p><strong>{savedMaker.sourcing_businesses?.name ?? "Preferred maker"}</strong> · Revision {saved.revision} · {savedStatus}</p>}
     {changed && <p role="status">Requirement changed. Save a fresh decision using the current requirement.</p>}
-    {savedStatus === "Quote revised" && saved && latest && <section className="record market-stack" aria-label="Quote revision changes">
+    {saved && latest && saved.id !== latest.id && <section className="record market-stack" aria-label="Quote revision changes">
       <h4>Quote changed · review required</h4>
       <div className="market-grid">
         <QuoteTerms quote={saved} requirement={requirement} compareTo={latest} />
         <QuoteTerms quote={latest} requirement={requirement} compareTo={saved} />
       </div>
-      {savedMaker && quoteAvailability(savedMaker, latest, now) === "Current and available" && <button type="button" className="outline"
+      {savedMaker && quoteAvailability(savedMaker, latest, now, currentBrief) === "Current and available" && <button type="button" className="outline"
         onClick={() => { setChoice(latest.id); setReview(false); }}>Review Latest Quote</button>}
     </section>}
     {!active && existingOrder && <p>This requirement already has an order. <Link to={projectConversation(project, existingOrder.id, "order")}>View Order</Link></p>}
@@ -127,7 +127,7 @@ function DecisionEditor({ user, project, name, makers, requirement, decision, qu
           {makers.map((item) => {
             const quote = quotes.find(({ id }) => id === item.latest_quote);
             if (!quote) return null;
-            const state = quoteAvailability(item, quote, now);
+            const state = quoteAvailability(item, quote, now, currentBrief);
             return <option key={quote.id} value={quote.id} disabled={state !== "Current and available"}>{item.sourcing_businesses?.name ?? "Maker"} · Revision {quote.revision} · {state}</option>;
           })}
           {saved && savedMaker?.latest_quote !== saved.id && <option value={saved.id} disabled>Saved revision {saved.revision} · {savedStatus}</option>}

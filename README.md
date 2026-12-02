@@ -73,3 +73,7 @@ See the [marketplace visual refresh](docs/MARKETPLACE-VISUAL-REFRESH.md) for cam
 ### Sourcing project decisions
 
 See [Sourcing Project Decisions](docs/SOURCING-PROJECT-DECISIONS.md) for private draft, confirmation, quote revision and sample-to-order behaviour.
+
+### Shared specification revisions
+
+See [Sourcing brief revisions](docs/SOURCING-BRIEF-REVISIONS.md) for version history, private drafts and maker acknowledgement.

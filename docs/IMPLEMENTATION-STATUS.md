@@ -145,3 +145,7 @@ My Buying Journey groups one shared brief and up to three Saved Makers in each s
 ### Sourcing Project Decision and Order Handoff
 
 Connected buyers can save one private decision per project RFQ, compare quote revisions, explicitly select the current quote, and follow the selected sample, order and fulfilment. Decisions with an RFQ restore across authenticated devices. The public demo retains browser-local project drafting and review.
+
+### Shared specification revisions
+
+See [Sourcing brief revisions](SOURCING-BRIEF-REVISIONS.md) for version history, private drafts, maker acknowledgement and quote eligibility.

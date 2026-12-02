@@ -26,6 +26,7 @@ import { readSavedDesign, savedDesignsHref } from "./saved-designs";
 import { SaveDesignForm } from "./saved-design-library";
 import { journeyAction as action } from "./journey-action";
 import { projectHref } from "./sourcing-projects";
+import { ConversationBrief, useBriefRevisions, useBriefUpdates } from "./project-brief-panel";
 
 type Side = "buyer" | "seller";
 type Terms = Record<
@@ -402,6 +403,7 @@ function Requirement({
 }
 
 type Quote = {
+  brief_revision_id: string;
   id: string;
   revision: number;
   currency: string;
@@ -426,6 +428,9 @@ function QuoteEditor({
   currency,
   sampleQuantity,
   customRequested,
+  briefRevision,
+  managed,
+  acknowledged,
 }: {
   id: string;
   draft?: Terms;
@@ -433,8 +438,13 @@ function QuoteEditor({
   currency: string;
   sampleQuantity?: string;
   customRequested: boolean;
+  briefRevision?: string;
+  managed: boolean;
+  acknowledged: boolean;
 }) {
   const mutation = useMarketMutation();
+  const [baseBrief, setBaseBrief] = useState(() => typeof draft?.briefRevision === "string" ? draft.briefRevision : briefRevision);
+  const staleBrief = !!briefRevision && !!baseBrief && baseBrief !== briefRevision;
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
@@ -474,6 +484,7 @@ function QuoteEditor({
           id,
           supported: fields.has("supported"),
           tiers,
+          briefRevision: baseBrief ?? briefRevision,
         });
       },
       button.value === "save_quote" ? "Draft saved privately." : "Quote sent.",
@@ -494,6 +505,9 @@ function QuoteEditor({
   return (
     <details className="journey-panel">
       <summary>{current ? "Revise quote" : "Prepare quote"}</summary>
+      {staleBrief && <p role="status">The buyer published a new brief. Your quote inputs are preserved. Review the latest brief before submitting.</p>}
+      {staleBrief && (!managed || acknowledged) && <button className="outline" type="button" onClick={() => setBaseBrief(briefRevision)}>Use Current Brief with These Inputs</button>}
+      {managed && !acknowledged && <p>Acknowledge the current brief before submitting a quote.</p>}
       <form className="journey-form" onSubmit={submit}>
         <div className="journey-fields">
           <label>
@@ -628,7 +642,7 @@ function QuoteEditor({
           <button
             className="button"
             value="submit_quote"
-            disabled={mutation.pending}
+            disabled={mutation.pending || staleBrief || (managed && (!acknowledged || !briefRevision))}
           >
             {current ? "Send revision" : "Send quote"}
           </button>
@@ -646,6 +660,7 @@ type Thread = {
   quote_state: string;
   latest_quote: string | null;
   journey_rfqs: {
+    brief_managed: boolean;
     title: string;
     specifications: string;
     source_order_id: string | null;
@@ -704,6 +719,10 @@ function ThreadDetail({
   notifications: JourneyEvent[];
 }) {
   const { id, journey_rfqs: requirement } = thread;
+  const briefHistory = useBriefRevisions(thread.rfq_id, user);
+  const brief = briefHistory.data?.[0];
+  const briefUpdates = useBriefUpdates(user, brief?.id, id);
+  const acknowledged = briefUpdates.data?.[0]?.acknowledged_at;
   const [projectParams] = useSearchParams();
   const project = side === "buyer" ? projectParams.get("project") : null;
   const step = project ? projectParams.get("step") : null;
@@ -802,9 +821,9 @@ function ThreadDetail({
   const production = (order?.journey_production_updates ?? []) as ProductionUpdate[];
   const trackedQuantity = Number(order?.terms.requirement?.quantity);
   const actionable =
-    latest && new Date(latest.expires_at).getTime() > Date.now() && !order;
+    latest && brief && latest.brief_revision_id === brief.id && new Date(latest.expires_at).getTime() > Date.now() && !order;
   const sample = details.data?.samples[0];
-  const sampleQuantity = requestedSample(requirement.specifications);
+  const sampleQuantity = requestedSample(brief?.brief.specifications ?? requirement.specifications);
   const approvedProjectSample = !project || !sampleQuantity || details.data?.samples.some((item) => item.quote_revision === latest?.revision && item.status === "approved");
   useEffect(() => {
     if (!step || !details.data) return;
@@ -1071,10 +1090,12 @@ function ThreadDetail({
               )}
             </div>
           </form>
+          <ConversationBrief revisions={briefHistory.data ?? []} thread={id}
+            seller={side === "seller" && thread.invite_state !== "declined"} managed={requirement.brief_managed} acknowledged={acknowledged} />
           {side === "seller" &&
             thread.invite_state === "accepted" &&
             !order && (
-              <QuoteEditor
+              brief && <QuoteEditor
                 key={latest?.id ?? id}
                 id={id}
                 draft={details.data.draft}
@@ -1082,6 +1103,9 @@ function ThreadDetail({
                 currency={requirement.currency}
                 sampleQuantity={sampleQuantity}
                 customRequested={requirement.custom}
+                managed={requirement.brief_managed}
+                acknowledged={!!acknowledged}
+                briefRevision={brief?.id}
               />
             )}
           {project && <Link to={projectHref(project)}>Return to Project</Link>}
@@ -1104,6 +1128,10 @@ function ThreadDetail({
                       : "Valid until " +
                         new Date(quote.expires_at).toLocaleString()}
                   </summary>
+                  {briefHistory.data?.find(({ id }) => id === quote.brief_revision_id) && <p>
+                    Based on brief v{briefHistory.data.find(({ id }) => id === quote.brief_revision_id)!.version}
+                    {brief && brief.id !== quote.brief_revision_id && " · Updated quote needed"}
+                  </p>}
                   <p>
                     Minimum {quote.moq} · {quote.production_days} production
                     days · {quote.transit_days ?? "Pending"} transit days ·{" "}
@@ -1363,7 +1391,7 @@ function Journey({ user, side }: { user: string; side: Side }) {
       let query = marketClient!
         .from("journey_threads")
         .select(
-          "id,rfq_id,invite_state,quote_state,latest_quote,sourcing_businesses(name),journey_rfqs!inner(title,specifications,source_order_id,custom,budget_minor,product_id,variant_id,quantity,unit,destination,deadline,currency,buyer_id)",
+          "id,rfq_id,invite_state,quote_state,latest_quote,sourcing_businesses(name),journey_rfqs!inner(title,specifications,source_order_id,custom,budget_minor,product_id,variant_id,quantity,unit,destination,deadline,currency,buyer_id,brief_managed)",
         )
         .order("updated_at", { ascending: false })
         .order("id")
@@ -1414,7 +1442,7 @@ function Journey({ user, side }: { user: string; side: Side }) {
       let query = marketClient!
         .from("journey_threads")
         .select(
-          "id,rfq_id,invite_state,quote_state,latest_quote,sourcing_businesses(name),journey_rfqs!inner(title,specifications,source_order_id,custom,budget_minor,product_id,variant_id,quantity,unit,destination,deadline,currency,buyer_id)",
+          "id,rfq_id,invite_state,quote_state,latest_quote,sourcing_businesses(name),journey_rfqs!inner(title,specifications,source_order_id,custom,budget_minor,product_id,variant_id,quantity,unit,destination,deadline,currency,buyer_id,brief_managed)",
         )
         .eq("id", chosen);
       query =
@@ -1554,6 +1582,7 @@ function Journey({ user, side }: { user: string; side: Side }) {
 }
 
 function LiveComparison({ user, thread }: { user: string; thread: Thread }) {
+  const history = useBriefRevisions(thread.rfq_id, user);
   const [params] = useSearchParams();
   const project = params.get("project");
   const [open, setOpen] = useState(params.get("compare") === "1");
@@ -1719,7 +1748,9 @@ function LiveComparison({ user, thread }: { user: string; thread: Thread }) {
                 actions={(item) => (
                   <div className="actions">
                     <Link to={"?thread=" + item.id + (project ? "&project=" + encodeURIComponent(project) : "")}>Review quote</Link>
-                    {project && <Link to={projectHref(project) + "&pick=" + encodeURIComponent(item.quote.id)}>Choose for Project</Link>}
+                    {history.data?.find(({ id }) => id === item.quote.brief_revision_id) && <span>Based on brief v{history.data.find(({ id }) => id === item.quote.brief_revision_id)!.version}</span>}
+                    {history.data?.[0] && history.data[0].id !== item.quote.brief_revision_id && <span>Updated quote needed</span>}
+                    {project && history.data?.[0]?.id === item.quote.brief_revision_id && <Link to={projectHref(project) + "&pick=" + encodeURIComponent(item.quote.id)}>Choose for Project</Link>}
                   </div>
                 )}
               />
