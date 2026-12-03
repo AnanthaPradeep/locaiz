@@ -187,7 +187,7 @@ async function connectedEntries(user: string) {
         title: row.kind,
         date: row.created_at,
         href: "/account/journey?thread=" + row.thread_id,
-        kind: row.kind.startsWith("Order ") ? "Orders" : "Messages",
+        kind: row.kind.startsWith("Batch ") ? "Delivery" : row.kind.startsWith("Order ") ? "Orders" : "Messages",
       })),
     ...orders.data!.map((row): Entry => ({
       id: "order-" + row.id,

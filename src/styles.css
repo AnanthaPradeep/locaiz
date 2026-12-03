@@ -1199,6 +1199,17 @@ progress {
 .market-stack summary { cursor: pointer; }
 .market-stack details > .form { margin-top: 1rem; }
 
+.batch-progress {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.75rem;
+}
+
+.batch-progress dd {
+  margin: 0;
+  font-weight: 700;
+}
+
 .journey-stack,
 .journey-form {
   display: grid;

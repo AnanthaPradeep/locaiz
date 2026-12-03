@@ -284,6 +284,46 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     await page.getByRole("link", { name: "Return to Project" }).click();
     await handoff.getByRole("link", { name: "View Delivery" }).click();
     await expect(page.locator("#project-handoff-delivery")).toBeFocused();
+    await seller.reload();
+    const makerDelivery = seller.getByRole("region", { name: "Batch delivery" });
+    await makerDelivery.getByText("Prepare Delivery Batch").click();
+    await makerDelivery.getByLabel("First unit").fill("1");
+    await makerDelivery.getByLabel("Packed quantity").fill("60");
+    const batchDate = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+    await makerDelivery.getByLabel("Planned ready date").fill(batchDate);
+    await makerDelivery.getByRole("button", { name: "Mark batch packed" }).click();
+    const makerBatch = makerDelivery.getByRole("article").filter({ hasText: "Batch 1" });
+    await makerBatch.getByLabel("Proposed dispatch date").fill(batchDate);
+    await makerBatch.getByLabel("Destination").fill("Chennai");
+    await makerBatch.getByRole("button", { name: "Send batch for approval" }).click();
+    await expect(makerBatch.getByRole("button", { name: "Send revised handoff for approval" })).toBeVisible();
+    await page.reload();
+    const buyerDelivery = page.getByRole("region", { name: "Batch delivery" });
+    await buyerDelivery.getByRole("button", { name: "Approve batch handoff" }).click();
+    await expect(buyerDelivery.getByRole("button", { name: "Approve batch handoff" })).toHaveCount(0);
+    await seller.reload();
+    await makerBatch.getByLabel("Carrier").fill("CI test carrier");
+    await makerBatch.getByLabel("Tracking number").fill("CI-BATCH-01");
+    await makerBatch.getByLabel("Estimated delivery").fill(batchDate);
+    await makerBatch.getByRole("button", { name: "Dispatch batch" }).click();
+    await expect(makerBatch).toContainText("CI-BATCH-01");
+    await page.reload();
+    await buyerDelivery.getByLabel("Quantity received").fill("58");
+    await page.route("**/rest/v1/rpc/journey_batch_delivery", async (route) => {
+      if (route.request().method() !== "POST" || route.request().postDataJSON().action !== "receipt") return route.continue();
+      const [receipt, retry] = await Promise.all([route.fetch(), route.fetch()]);
+      expect(receipt.ok() && retry.ok()).toBe(true);
+      expect(await receipt.json()).toEqual(await retry.json());
+      await route.fulfill({ response: receipt });
+    });
+    await buyerDelivery.getByRole("button", { name: "Confirm batch receipt" }).click();
+    await expect(buyerDelivery).toContainText("58 received · 2 open shortage");
+    await expect(buyerDelivery.getByText("Awaiting production", { exact: true }).locator("..")).toContainText("40");
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await buyerDelivery.screenshot({ path: testInfo.outputPath("project-decision-batch-" + width + ".png"), style: ".mobile-nav{visibility:hidden}" });
+    }
     const recovered = await browser.newPage({ baseURL });
     try {
       await recovered.goto(draftUrl);
