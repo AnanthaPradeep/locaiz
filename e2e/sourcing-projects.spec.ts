@@ -286,7 +286,8 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     await expect(page.locator("#project-handoff-delivery")).toBeFocused();
     await seller.reload();
     const makerDelivery = seller.getByRole("region", { name: "Batch delivery" });
-    await makerDelivery.getByText("Prepare Delivery Batch").click();
+    await makerDelivery.getByRole("region", { name: "Next action" }).getByRole("button", { name: "Prepare delivery batch" }).click();
+    await expect(makerDelivery.locator("#prepare-delivery-batch")).toBeFocused();
     await makerDelivery.getByLabel("First unit").fill("1");
     await makerDelivery.getByLabel("Packed quantity").fill("60");
     const batchDate = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
