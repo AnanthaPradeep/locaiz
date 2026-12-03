@@ -329,6 +329,10 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await buyerDelivery.screenshot({ path: testInfo.outputPath("project-decision-batch-" + width + ".png"), style: ".mobile-nav{visibility:hidden}" });
+      await page.locator("#project-handoff-order").screenshot({
+        path: testInfo.outputPath("project-decision-order-" + width + ".png"),
+        style: ".mobile-nav{visibility:hidden}",
+      });
     }
     for (const width of [320, 360, 430, 768, 1024, 1920]) {
       await page.setViewportSize({ width, height: 900 });

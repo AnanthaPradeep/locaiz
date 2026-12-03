@@ -201,7 +201,8 @@ export function BatchDelivery({ batches, thread, side, method, editable, ordered
         const latest = history.at(-1);
         const state = latest?.kind;
         const proposal = history.filter(({ kind }) => kind === "proposal").at(-1)?.details;
-        const handoff = history.find(({ kind }) => kind === "handoff")?.details;
+        const handoffEvent = history.find(({ kind }) => kind === "handoff");
+        const handoff = handoffEvent?.details;
         const replacement = history.filter(({ kind }) => kind === "replacement").at(-1)?.details;
         const received = receivedBy(batch);
         const remaining = quantityOf(batch) - received;
@@ -215,18 +216,20 @@ export function BatchDelivery({ batches, thread, side, method, editable, ordered
             <h5>Batch {batch.batch_number} · {quantityOf(batch)} units</h5>
             <span className="order-status">{batchStatus(batch, method)}</span>
           </header>
-          <p>{batch.specification_version ? `Amendment ${batch.specification_version}` : "Original specification"} · Units {batch.first_unit}–{batch.last_unit} · Planned ready {batch.ready_date}</p>
+          <p>{batch.specification_version ? `Revised specification · Amendment v${batch.specification_version}` : "Original specification"} · Units {batch.first_unit}–{batch.last_unit} · Planned ready {batch.ready_date}</p>
           {(batch.specification || batch.note) && <details>
             <summary>Specification and notes</summary>
             {batch.specification && <p className="journey-message">{batch.specification}</p>}
             {batch.note && <p className="journey-message">{batch.note}</p>}
           </details>}
-          {plan && <div>
-            <p>{method === "shipping" ? "Shipping" : "Pickup"} · {plan.destination} · {plan.date}</p>
+          {plan ? <div>
+            <p>{method === "shipping" ? "Shipping to" : "Pickup at"} {plan.destination}</p>
+            {!handoffEvent && <p>Proposed {method === "shipping" ? "dispatch" : "pickup"} date {plan.date}</p>}
+            {handoffEvent && <p>{method === "shipping" ? "Dispatched" : "Marked ready"} {localTime(handoffEvent.created_at)}</p>}
             {plan.pickupStart && <p>{localTime(plan.pickupStart)} – {localTime(plan.pickupEnd)} (your local time)</p>}
             {plan.instructions && <p className="journey-message">{plan.instructions}</p>}
             {handoff?.tracking && <p>{handoff.carrier} · Tracking {handoff.tracking} · Estimated delivery {handoff.estimatedDelivery}</p>}
-          </div>}
+          </div> : <p>{method === "shipping" ? "Shipping" : "Pickup"}</p>}
           {hasReceipt && <p>{received} received · {remaining ? `${remaining} open shortage` : "Reconciled"}</p>}
           {replacement && <p>Latest replacement · {replacement.quantity} units · {replacement.method} · {replacement.date} {replacement.instructions}</p>}
           <details><summary>Batch history</summary>
