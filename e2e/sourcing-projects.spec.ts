@@ -286,7 +286,8 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     await expect(page.locator("#project-handoff-delivery")).toBeFocused();
     await seller.reload();
     const makerDelivery = seller.getByRole("region", { name: "Batch delivery" });
-    await makerDelivery.getByText("Prepare Delivery Batch").click();
+    await makerDelivery.getByRole("region", { name: "Next action" }).getByRole("button", { name: "Prepare delivery batch" }).click();
+    await expect(makerDelivery.locator("#prepare-delivery-batch")).toBeFocused();
     await makerDelivery.getByLabel("First unit").fill("1");
     await makerDelivery.getByLabel("Packed quantity").fill("60");
     const batchDate = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
@@ -299,9 +300,14 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     await expect(makerBatch.getByRole("button", { name: "Send revised handoff for approval" })).toBeVisible();
     await page.reload();
     const buyerDelivery = page.getByRole("region", { name: "Batch delivery" });
+    await buyerDelivery.getByRole("button", { name: "Review handoff", exact: true }).click();
+    await expect(page.locator('[id$="-approval"]:focus')).toBeVisible();
     await buyerDelivery.getByRole("button", { name: "Approve batch handoff" }).click();
     await expect(buyerDelivery.getByRole("button", { name: "Approve batch handoff" })).toHaveCount(0);
     await seller.reload();
+    await makerDelivery.getByRole("region", { name: "Next action" }).getByRole("button", { name: "Dispatch batch" }).click();
+    await expect(makerBatch.locator('form[id$="-handoff"]')).toBeFocused();
+    await makerDelivery.screenshot({ path: testInfo.outputPath("project-decision-batch-maker.png"), style: ".mobile-nav{visibility:hidden}" });
     await makerBatch.getByLabel("Carrier").fill("CI test carrier");
     await makerBatch.getByLabel("Tracking number").fill("CI-BATCH-01");
     await makerBatch.getByLabel("Estimated delivery").fill(batchDate);
@@ -318,12 +324,27 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     });
     await buyerDelivery.getByRole("button", { name: "Confirm batch receipt" }).click();
     await expect(buyerDelivery).toContainText("58 received · 2 open shortage");
+    await expect(buyerDelivery.getByRole("progressbar")).toHaveAccessibleName("58 of 100 units received, 42 outstanding");
     await expect(buyerDelivery.getByText("Awaiting production", { exact: true }).locator("..")).toContainText("40");
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await buyerDelivery.screenshot({ path: testInfo.outputPath("project-decision-batch-" + width + ".png"), style: ".mobile-nav{visibility:hidden}" });
+      await page.locator("#project-handoff-order").screenshot({
+        path: testInfo.outputPath("project-decision-order-" + width + ".png"),
+        style: ".mobile-nav{visibility:hidden}",
+      });
     }
+    for (const width of [320, 360, 430, 768, 1024, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => buyerDelivery.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const dark = page.getByRole("button", { name: "Switch to dark theme" });
+    if (await dark.isVisible()) await dark.click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(buyerDelivery.getByRole("progressbar")).toBeVisible();
+    await buyerDelivery.screenshot({ path: testInfo.outputPath("project-decision-batch-dark.png") });
     const recovered = await browser.newPage({ baseURL });
     try {
       await recovered.goto(draftUrl);

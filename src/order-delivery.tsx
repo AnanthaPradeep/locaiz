@@ -119,7 +119,7 @@ export function OrderDelivery({ thread, side, method, status, handoff, canHandof
         </details>
       )}
       {canConfirm && (
-        <form className="journey-form" onSubmit={(event) => submit(event, "receipt")}>
+        <form id="legacy-receipt" tabIndex={-1} className="journey-form order-action-target" onSubmit={(event) => submit(event, "receipt")}>
           <label>Received quantity
             <input name="quantity" type="number" min={0} max={handoff.ordered_quantity} step={1} required
               value={received} onChange={(event) => setReceived(event.target.value)} />

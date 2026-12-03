@@ -187,7 +187,7 @@ test("@journey craft sample revisions and approval hand off to a separately conf
     await pickup.getByLabel("Pickup ends (local time)").fill(new Date(start + 3600000).toISOString().slice(0, 16));
     await pickup.getByLabel("Collection instructions").fill("Collect from the front desk.");
     await pickup.getByRole("button", { name: "Confirm ready for pickup" }).click();
-    await expect(seller.getByText(/ready · pickup/)).toBeVisible();
+    await expect(seller.locator("#project-handoff-order > header .order-status")).toHaveText("Ready for pickup");
 
     await page.reload();
     const receipt = page.getByRole("region", { name: "Delivery and receipt" });
@@ -197,7 +197,7 @@ test("@journey craft sample revisions and approval hand off to a separately conf
     await receipt.getByLabel("Receipt notes").fill("Three paintings missing on collection.");
     await receipt.getByRole("button", { name: "Report a shortage" }).click();
     await expect(receipt).toContainText("Received 47 of 50 · Missing 3");
-    await expect(page.getByText(/disputed · pickup/)).toBeVisible();
+    await expect(page.locator("#project-handoff-order > header .order-status")).toHaveText("Disputed");
     await seller.reload();
     await expect(pickup).toContainText("Three paintings missing on collection.");
 
@@ -224,7 +224,7 @@ test("@journey craft sample revisions and approval hand off to a separately conf
       await seller.reload();
     }
     await expect(buyerShortage).toContainText("Total received 50 of 50");
-    await expect(page.getByText(/completed · pickup/)).toBeVisible();
+    await expect(page.locator("#project-handoff-order > header .order-status")).toHaveText("Completed");
     await expect(receipt).toContainText("Received 47 of 50 · Missing 3");
 
     await page.getByRole("link", { name: "My Buying Journey" }).click();

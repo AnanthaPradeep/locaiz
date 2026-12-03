@@ -1,5 +1,7 @@
 # Batch readiness and partial delivery
 
+See [Order detail and delivery status](ORDER-DETAIL-UX-REDESIGN.md) for the receipt summary, batch statuses, next actions and responsive checks.
+
 In a connected order, the maker records cumulative production progress, then opens **Prepare Delivery Batch** under **Batch delivery**. Select a completed range from one current specification allocation and confirm that it has been packed. The first packed batch locks the order terms. Complete any pending amendment before packing.
 
 Send the shipping destination and dispatch date or the pickup location and window for approval. The buyer can approve, decline, or use the order conversation to ask a question. A revised proposal requires fresh approval. Only the maker can dispatch an approved batch or mark it ready for pickup.

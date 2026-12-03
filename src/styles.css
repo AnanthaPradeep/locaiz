@@ -69,10 +69,14 @@ button:disabled {
   left: 8px;
   background: var(--paper);
   padding: 12px;
-  transform: translateY(-150%);
 }
-.skip:focus {
-  transform: none;
+.skip:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .announcement {
   height: 34px;
@@ -1201,13 +1205,98 @@ progress {
 
 .batch-progress {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
   gap: 0.75rem;
+}
+
+.order-detail-header, .order-next-action, .delivery-batch-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.order-detail-header > div, .order-next-action > div {
+  min-width: 0;
+}
+
+.order-detail-header h3, .order-detail-title, .order-overview p, .order-next-action p {
+  margin: 0;
+}
+
+.order-detail-title {
+  font-size: clamp(1.4rem, 4vw, 2.25rem);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.order-status {
+  display: inline-block;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+.order-overview, .order-next-action {
+  border: 1px solid var(--line);
+  padding: clamp(1rem, 3vw, 1.5rem);
+  margin-block: 1rem;
+}
+
+.order-overview {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.order-received strong {
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  line-height: 1;
+}
+
+.order-overview progress {
+  width: 100%;
+  height: 0.75rem;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.order-overview progress::-webkit-progress-bar { background: var(--line); }
+.order-overview progress::-webkit-progress-value { background: var(--ink); }
+.order-overview progress::-moz-progress-bar { background: var(--ink); }
+
+.delivery-batch {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.delivery-batch form, .delivery-batch input, .delivery-batch textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.order-action-target, #content {
+  scroll-margin-top: 1rem;
+}
+
+@media (max-width: 540px) {
+  .order-next-action > button {
+    width: 100%;
+  }
 }
 
 .batch-progress dd {
   margin: 0;
   font-weight: 700;
+}
+
+.batch-progress > div {
+  border-block-start: 1px solid currentColor;
+  padding-block-start: 0.5rem;
 }
 
 .journey-stack,
