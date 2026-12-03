@@ -70,6 +70,8 @@ See [Brand theming](docs/BRAND-THEMING.md) and [App loading screen](docs/APP-LOA
 
 See the [marketplace visual refresh](docs/MARKETPLACE-VISUAL-REFRESH.md) for campaign placements, CTA routes and the ImageGen asset inventory.
 
+See [Batch readiness and partial delivery](docs/BATCH-DELIVERY.md) for connected order fulfilment, buyer approvals and batch shortages.
+
 ### Sourcing project decisions
 
 See [Sourcing Project Decisions](docs/SOURCING-PROJECT-DECISIONS.md) for private draft, confirmation, quote revision and sample-to-order behaviour.

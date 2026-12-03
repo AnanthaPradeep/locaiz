@@ -20,6 +20,8 @@ import { craftBriefLines, fieldsForCraft, requestedSample, sampleQuoteTerms, spl
 import { SampleDetails, SampleHandoff, type JourneySample } from "./sample-handoff";
 import { ProductionTracker, type ProductionUpdate } from "./production-tracker";
 import { OrderDelivery, type OrderHandoff } from "./order-delivery";
+import { BatchDelivery, useDeliveryBatches } from "./batch-delivery";
+import { effectiveAllocations } from "./order-change-model";
 import { OrderChangePanel, ProductionAllocations, useOrderChanges } from "./order-change-panel";
 import { Page } from "./page";
 import { ShortageResolution, type Replacement } from "./shortage-resolution";
@@ -817,6 +819,9 @@ function ThreadDetail({
     )?.minor ?? latest?.unit_minor;
   const order = details.data?.order;
   const orderChanges = useOrderChanges(user, order?.id);
+  const batchQuery = useDeliveryBatches(user, order?.id);
+  const batches = batchQuery.data ?? [];
+  const batchMode = batches.length > 0;
   const amendments = orderChanges.data?.amendments ?? [];
   const handoff = order?.journey_order_handoffs as
     (OrderHandoff & { journey_order_replacements: Replacement[] }) | null | undefined;
@@ -1269,7 +1274,7 @@ function ThreadDetail({
                 thread={id} side={side} status={order.status} quantity={trackedQuantity}
                 originalQuantity={originalQuantity} originalSpecification={originalSpecification} originalReady={order.original_ready_date}
                 currency={order.terms.quote.currency} originalMinor={order.terms.totalMinor}
-                hasHandoff={!!handoff} progress={production[0]} requests={orderChanges.data.requests} amendments={amendments} />}
+                hasHandoff={!!handoff || batchMode || !batchQuery.isSuccess} progress={production[0]} requests={orderChanges.data.requests} amendments={amendments} />}
               <div id="project-handoff-production" tabIndex={-1}><ProductionTracker
                 thread={id}
                 quantity={Number.isInteger(trackedQuantity) && trackedQuantity > 0 ? trackedQuantity : requirement.quantity}
@@ -1282,17 +1287,25 @@ function ThreadDetail({
                 editable={side === "seller" && orderChanges.isSuccess && Number.isInteger(trackedQuantity) && trackedQuantity > 0 &&
                   ["confirmed", "preparing"].includes(order.status)}
               /></div>
-              <div id="project-handoff-delivery" tabIndex={-1}><OrderDelivery
+              <div id="project-handoff-delivery" tabIndex={-1}>
+                {batchQuery.isError && <button className="outline" onClick={() => void batchQuery.refetch()}>Retry batch delivery</button>}
+                {!handoff && batchQuery.isSuccess && orderChanges.isSuccess && Number.isInteger(trackedQuantity) && trackedQuantity > 0 &&
+                  (order.terms.quote.method === "shipping" || order.terms.quote.method === "pickup") && <BatchDelivery
+                    key={order.id} batches={batches} thread={id} side={side} method={order.terms.quote.method}
+                    editable={order.status === "preparing"} ordered={trackedQuantity} completed={production[0]?.completed_quantity ?? 0}
+                    allocations={effectiveAllocations(originalQuantity, originalSpecification, order.original_ready_date, amendments)}
+                    version={amendments[0]?.version ?? 0} />}
+                {!batchMode && <OrderDelivery
                 key={order.id}
                 thread={id}
                 side={side}
                 method={order.terms.quote.method}
                 status={order.status}
                 handoff={handoff}
-                canHandoff={side === "seller" && orderChanges.isSuccess && !handoff && order.status === "preparing" &&
+                canHandoff={side === "seller" && batchQuery.isSuccess && orderChanges.isSuccess && !handoff && order.status === "preparing" &&
                   Number.isInteger(trackedQuantity) && trackedQuantity > 0 &&
                   ((!production.length && !amendments.length) || production[0]?.stage === "packed")}
-              /></div>
+              />}</div>
               <ShortageResolution thread={id} side={side} status={order.status} handoff={handoff} replacements={replacements} />
               {side === "buyer" && order.status === "completed" && <ReviewPurchase order={order.id} product={Boolean(requirement.product_id)} />}
               {side === "buyer" && order.status === "completed" && (
@@ -1309,7 +1322,7 @@ function ThreadDetail({
                 </div>
               )}
               <div className="journey-actions">
-                {nextOrder && (
+                {nextOrder && !batchMode && batchQuery.isSuccess && (
                   <button
                     className="button"
                     disabled={mutation.pending}
@@ -1327,7 +1340,7 @@ function ThreadDetail({
                     Cancel order
                   </button>
                 )}
-                {side === "buyer" &&
+                {side === "buyer" && !batchMode && batchQuery.isSuccess &&
                   ["preparing", "dispatched", "ready", "completed"].includes(
                     order.status,
                   ) && (

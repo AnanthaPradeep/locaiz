@@ -7,6 +7,7 @@ import { useMarketMutation } from "./market-account";
 import { decisionInput, projectQuoteTerms, quoteAvailability, type Decision, type DecisionMaker, type DecisionQuote, type DecisionRequirement } from "./project-quote-decision";
 import { productionStages, type ProductionUpdate } from "./production-tracker";
 import { SampleDetails, sampleStatus, type JourneySample } from "./sample-handoff";
+import { batchProgress, useDeliveryBatches } from "./batch-delivery";
 import { formatMinor } from "./sourcing/catalog";
 
 const quoteFields = "id,thread_id,revision,currency,unit_minor,moq,tiers,shipping_minor,tax_minor,duties_minor,other_minor,production_days,transit_days,delivery_supported,method,custom_terms,expires_at,brief_revision_id";
@@ -213,6 +214,7 @@ function ProjectHandoff({ user, project, maker, quote, requirement }: { user: st
     },
   });
   const order = progress.data?.order;
+  const batches = useDeliveryBatches(user, order?.id);
   const sample = progress.data?.sample;
   const latest = order?.journey_production_updates.reduce<ProjectOrder["journey_production_updates"][number] | undefined>(
     (current, update) => !current || update.revision > current.revision ? update : current, undefined);
@@ -220,6 +222,8 @@ function ProjectHandoff({ user, project, maker, quote, requirement }: { user: st
   const amendment = order?.journey_order_amendments.reduce<ProjectOrder["journey_order_amendments"][number] | undefined>(
     (current, item) => !current || item.version > current.version ? item : current, undefined);
   const effectiveQuantity = amendment?.effective_quantity ?? order?.terms.requirement.quantity;
+  const batchSummary = batches.data?.length && effectiveQuantity !== undefined
+    ? batchProgress(batches.data, effectiveQuantity, latest?.completed_quantity ?? 0) : undefined;
   const replacements = delivery?.journey_order_replacements ?? [];
   const received = delivery?.received_quantity == null ? undefined
     : delivery.received_quantity + replacements.reduce((sum, item) => sum + (item.received_quantity ?? 0), 0);
@@ -240,6 +244,7 @@ function ProjectHandoff({ user, project, maker, quote, requirement }: { user: st
       {latest && <p>{productionStages[latest.stage]} · {latest.completed_quantity} complete</p>}
       {(latest?.ready_date || order.original_ready_date) && <p>Expected readiness {latest?.ready_date ?? order.original_ready_date}</p>}
       <p>{order.terms.quote.method === "pickup" ? "Pickup" : "Shipping"} · {delivery ? "Handoff recorded" : "Delivery pending"}{delivery?.estimated_delivery && " · " + delivery.estimated_delivery}</p>
+      {batchSummary && <p>Partial delivery · {batchSummary.handedOff} handed off · {batchSummary.received} received · {batchSummary.openShortage} open shortage · {batchSummary.awaitingProduction} awaiting production</p>}
       {order.terms.approvedSample && !sample && <SampleDetails sample={order.terms.approvedSample} />}
       {received !== undefined && <p>Received {received} of {effectiveQuantity}{effectiveQuantity !== undefined && received < effectiveQuantity && " · Shortage outstanding"}</p>}
       {replacements.filter(({ received_quantity }) => received_quantity === null).map((item) =>

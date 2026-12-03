@@ -1,5 +1,9 @@
 # Implementation status
 
+## Batch readiness and partial delivery
+
+Connected bulk orders can reserve completed allocation ranges as packed batches, ask the buyer to approve each shipping or pickup plan, and record receipts and replacements by batch. Orders with existing single-delivery records continue through their original workflow. See [batch delivery](BATCH-DELIVERY.md).
+
 ## Phase 4 release
 
 The public Pages build includes an editable sourcing draft, browser-based visual matching against sample Shop images, and English, Tamil and Malayalam selection for core interface labels.
