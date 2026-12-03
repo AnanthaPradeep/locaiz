@@ -309,6 +309,13 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     await expect(makerBatch).toContainText("CI-BATCH-01");
     await page.reload();
     await buyerDelivery.getByLabel("Quantity received").fill("58");
+    await page.route("**/rest/v1/rpc/journey_batch_delivery", async (route) => {
+      if (route.request().method() !== "POST" || route.request().postDataJSON().action !== "receipt") return route.continue();
+      const [receipt, retry] = await Promise.all([route.fetch(), route.fetch()]);
+      expect(receipt.ok() && retry.ok()).toBe(true);
+      expect(await receipt.json()).toEqual(await retry.json());
+      await route.fulfill({ response: receipt });
+    });
     await buyerDelivery.getByRole("button", { name: "Confirm batch receipt" }).click();
     await expect(buyerDelivery).toContainText("58 received · 2 open shortage");
     await expect(buyerDelivery.getByText("Awaiting production", { exact: true }).locator("..")).toContainText("40");

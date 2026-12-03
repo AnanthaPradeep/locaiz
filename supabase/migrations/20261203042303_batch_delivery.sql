@@ -44,6 +44,8 @@ create policy batch_order_participants on public.journey_delivery_batches for se
   using (exists (select 1 from public.journey_orders o where o.id = order_id));
 create policy batch_event_participants on public.journey_batch_events for select to authenticated
   using (exists (select 1 from public.journey_delivery_batches b where b.id = batch_id));
+create policy batch_activity_actor on public.journey_events for select to authenticated
+  using (event_key like 'batch:%' and actor = (select auth.uid()) and sourcing_private.journey_side(thread_id) is not null);
 
 create function sourcing_private.batch_received(order_key uuid) returns bigint
 language sql stable set search_path = '' as $$
@@ -81,6 +83,8 @@ create trigger guard_batch_legacy_handoff before insert on public.journey_order_
   for each row execute function sourcing_private.guard_batch_order();
 create trigger guard_batch_amendment before insert on public.journey_order_amendments
   for each row execute function sourcing_private.guard_batch_order();
+create trigger guard_batch_change_request before insert on public.journey_order_change_requests
+  for each row execute function sourcing_private.guard_batch_order();
 
 create function sourcing_private.journey_batch_delivery(action text, payload jsonb) returns uuid
 language plpgsql security definer set search_path = '' as $$
@@ -114,8 +118,8 @@ begin
   if actor_id is null or role_name is null or retry_key is null then
     raise exception 'Order participant required' using errcode = '42501';
   end if;
-  if action not in ('pack','proposal','approve','decline','handoff','receipt','replacement','accept_replacement','replacement_receipt','unresolved')
-    or role_name is distinct from case when action in ('pack','proposal','handoff','replacement') then 'seller' else 'buyer' end then
+  if action is null or action not in ('pack','proposal','approve','decline','handoff','receipt','replacement','accept_replacement','replacement_receipt','unresolved')
+    or role_name is distinct from (case when action in ('pack','proposal','handoff','replacement') then 'seller' else 'buyer' end) then
     raise exception 'Action is unavailable for this participant' using errcode = '42501';
   end if;
   perform 1 from public.journey_threads where id = thread_key for update;
@@ -137,6 +141,10 @@ begin
   end if;
 
   if action = 'pack' then
+    if exists (select 1 from public.journey_order_change_requests r where r.order_id = order_row.id
+      and r.status in ('requested','clarification_requested','proposal_received')) then
+      raise exception 'Resolve the open order change before packing a batch';
+    end if;
     select coalesce(max(a.version),0) into version from public.journey_order_amendments a where a.order_id = order_row.id;
     select coalesce(max(p.completed_quantity),0) into completed from public.journey_production_updates p where p.order_id = order_row.id;
     if (payload->>'version')::integer is distinct from version or (payload->>'completed')::integer is distinct from completed then
@@ -245,6 +253,7 @@ begin
       values(batch.id,coalesce(latest.sequence,0)+1,action,ref,actor_id,details) returning id into result_id;
     if action in ('receipt','replacement_receipt') and sourcing_private.batch_received(order_row.id) = total then
       update public.journey_orders set status = 'completed' where id = order_row.id;
+      perform sourcing_private.journey_emit(thread_key,actor_id,'seller','batch:order-complete:' || order_row.id,'Batch order fully received');
     end if;
   end if;
   insert into sourcing_private.batch_delivery_retries values (order_row.id,actor_id,retry_key,action,payload,result_id);
@@ -253,7 +262,8 @@ begin
     'batch:' || result_id, case action
       when 'pack' then 'Batch packed' when 'proposal' then 'Batch handoff proposed'
       when 'approve' then 'Batch handoff approved' when 'decline' then 'Batch handoff declined'
-      when 'handoff' then 'Batch handed off' when 'receipt' then 'Batch receipt recorded'
+      when 'handoff' then case method when 'shipping' then 'Batch dispatched' else 'Batch ready for pickup' end
+      when 'receipt' then case when quantity < outstanding then 'Batch shortage reported' else 'Batch receipt recorded' end
       when 'replacement' then 'Batch replacement proposed' when 'accept_replacement' then 'Batch replacement accepted'
       when 'replacement_receipt' then 'Batch replacement receipt recorded' else 'Batch shortage remains open' end);
   return result_id;

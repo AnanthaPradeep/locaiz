@@ -21,7 +21,7 @@ import { SampleDetails, SampleHandoff, type JourneySample } from "./sample-hando
 import { ProductionTracker, type ProductionUpdate } from "./production-tracker";
 import { OrderDelivery, type OrderHandoff } from "./order-delivery";
 import { BatchDelivery, useDeliveryBatches } from "./batch-delivery";
-import { effectiveAllocations } from "./order-change-model";
+import { effectiveAllocations, openChangeStatuses } from "./order-change-model";
 import { OrderChangePanel, ProductionAllocations, useOrderChanges } from "./order-change-panel";
 import { Page } from "./page";
 import { ShortageResolution, type Replacement } from "./shortage-resolution";
@@ -1292,7 +1292,8 @@ function ThreadDetail({
                 {!handoff && batchQuery.isSuccess && orderChanges.isSuccess && Number.isInteger(trackedQuantity) && trackedQuantity > 0 &&
                   (order.terms.quote.method === "shipping" || order.terms.quote.method === "pickup") && <BatchDelivery
                     key={order.id} batches={batches} thread={id} side={side} method={order.terms.quote.method}
-                    editable={order.status === "preparing"} ordered={trackedQuantity} completed={production[0]?.completed_quantity ?? 0}
+                    editable={order.status === "preparing" && !orderChanges.data.requests.some(({ status }) => openChangeStatuses.includes(status))}
+                    ordered={trackedQuantity} completed={production[0]?.completed_quantity ?? 0}
                     allocations={effectiveAllocations(originalQuantity, originalSpecification, order.original_ready_date, amendments)}
                     version={amendments[0]?.version ?? 0} />}
                 {!batchMode && <OrderDelivery
