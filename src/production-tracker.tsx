@@ -1,5 +1,6 @@
 ﻿import { useState, type FormEvent } from "react";
 import { useMarketMutation } from "./market-account";
+import type { ReactNode } from "react";
 import { marketClient } from "./market-foundation";
 
 export const productionStages = {
@@ -20,8 +21,8 @@ export type ProductionUpdate = {
   created_at: string;
 };
 
-function ProductionForm({ thread, quantity, original, current }: {
-  thread: string; quantity: number; original: string | null; current?: ProductionUpdate;
+function ProductionForm({ thread, quantity, original, current, orderVersion }: {
+  thread: string; quantity: number; original: string | null; current?: ProductionUpdate; orderVersion: number;
 }) {
   const mutation = useMarketMutation();
   const [requestKey] = useState(() => crypto.randomUUID());
@@ -43,6 +44,7 @@ function ProductionForm({ thread, quantity, original, current }: {
           thread,
           requestKey,
           expectedRevision: current?.revision ?? 0,
+          expectedOrderVersion: orderVersion,
         },
       });
       if (error) throw error;
@@ -101,12 +103,15 @@ function UpdateDetails({ update, quantity }: { update: ProductionUpdate; quantit
   );
 }
 
-export function ProductionTracker({ thread, quantity, original, updates, editable }: {
+export function ProductionTracker({ thread, quantity, original, updates, editable, orderVersion = 0, allocations, quantityAt }: {
   thread: string;
   quantity: number;
   original: string | null;
   updates: ProductionUpdate[];
   editable: boolean;
+  orderVersion?: number;
+  allocations?: ReactNode;
+  quantityAt?: (createdAt: string) => number;
 }) {
   const [current, ...history] = updates;
   return (
@@ -114,6 +119,7 @@ export function ProductionTracker({ thread, quantity, original, updates, editabl
       <h4>Bulk production tracker</h4>
       <p>Agreed quantity: {quantity} · Original estimated ready date: {original ?? "Unrecorded"}</p>
       {current ? <UpdateDetails update={current} quantity={quantity} /> : <p>No production updates yet.</p>}
+      {allocations}
       {!!history.length && (
         <details>
           <summary>Production update history</summary>
@@ -121,13 +127,14 @@ export function ProductionTracker({ thread, quantity, original, updates, editabl
             {history.map((update) => (
               <li key={update.id}>
                 <time dateTime={update.created_at}>{new Date(update.created_at).toLocaleString()}</time>
-                <UpdateDetails update={update} quantity={quantity} />
+                <UpdateDetails update={update} quantity={quantityAt?.(update.created_at) ?? quantity} />
               </li>
             ))}
           </ol>
         </details>
       )}
-      {editable && <ProductionForm key={current?.id ?? thread} thread={thread} quantity={quantity} original={original} current={current} />}
+      {editable && <ProductionForm key={(current?.id ?? thread) + ":" + orderVersion} orderVersion={orderVersion}
+        thread={thread} quantity={quantity} original={original} current={current} />}
     </section>
   );
 }

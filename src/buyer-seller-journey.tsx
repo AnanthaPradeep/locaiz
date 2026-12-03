@@ -20,6 +20,8 @@ import { craftBriefLines, fieldsForCraft, requestedSample, sampleQuoteTerms, spl
 import { SampleDetails, SampleHandoff, type JourneySample } from "./sample-handoff";
 import { ProductionTracker, type ProductionUpdate } from "./production-tracker";
 import { OrderDelivery, type OrderHandoff } from "./order-delivery";
+import { OrderChangePanel, ProductionAllocations, useOrderChanges } from "./order-change-panel";
+import { Page } from "./page";
 import { ShortageResolution, type Replacement } from "./shortage-resolution";
 import { readReorderSource, reorderHref, reorderSpecifications } from "./reorder-source";
 import { readSavedDesign, savedDesignsHref } from "./saved-designs";
@@ -814,12 +816,16 @@ function ThreadDetail({
       undefined,
     )?.minor ?? latest?.unit_minor;
   const order = details.data?.order;
+  const orderChanges = useOrderChanges(user, order?.id);
+  const amendments = orderChanges.data?.amendments ?? [];
   const handoff = order?.journey_order_handoffs as
     (OrderHandoff & { journey_order_replacements: Replacement[] }) | null | undefined;
   const replacements = [...(handoff?.journey_order_replacements ?? [])]
     .sort((a, b) => a.proposed_at.localeCompare(b.proposed_at));
   const production = (order?.journey_production_updates ?? []) as ProductionUpdate[];
-  const trackedQuantity = Number(order?.terms.requirement?.quantity);
+  const originalQuantity = Number(order?.terms.requirement?.quantity);
+  const trackedQuantity = amendments[0]?.effective_quantity ?? originalQuantity;
+  const originalSpecification = String(order?.terms.requirement?.specifications ?? requirement.specifications ?? "");
   const actionable =
     latest && brief && latest.brief_revision_id === brief.id && new Date(latest.expires_at).getTime() > Date.now() && !order;
   const sample = details.data?.samples[0];
@@ -1257,12 +1263,23 @@ function ThreadDetail({
                 Expected by {order.terms.estimatedDate} · Payment status
                 unrecorded
               </p>
+              {orderChanges.isPending && <p role="status">Loading order changes</p>}
+              {orderChanges.isError && <button className="outline" onClick={() => void orderChanges.refetch()}>Retry order changes</button>}
+              {orderChanges.data && Number.isInteger(originalQuantity) && originalQuantity > 0 && <OrderChangePanel
+                thread={id} side={side} status={order.status} quantity={trackedQuantity}
+                originalQuantity={originalQuantity} originalSpecification={originalSpecification} originalReady={order.original_ready_date}
+                currency={order.terms.quote.currency} originalMinor={order.terms.totalMinor}
+                hasHandoff={!!handoff} progress={production[0]} requests={orderChanges.data.requests} amendments={amendments} />}
               <div id="project-handoff-production" tabIndex={-1}><ProductionTracker
                 thread={id}
                 quantity={Number.isInteger(trackedQuantity) && trackedQuantity > 0 ? trackedQuantity : requirement.quantity}
                 original={order.original_ready_date}
                 updates={production}
-                editable={side === "seller" && Number.isInteger(trackedQuantity) && trackedQuantity > 0 &&
+                orderVersion={amendments[0]?.version ?? 0}
+                quantityAt={(createdAt) => amendments.find(({ accepted_at }) => Date.parse(accepted_at) <= Date.parse(createdAt))?.effective_quantity ?? originalQuantity}
+                allocations={amendments.length > 0 && <ProductionAllocations originalQuantity={originalQuantity}
+                  specification={originalSpecification} readyDate={order.original_ready_date} completed={production[0]?.completed_quantity ?? 0} amendments={amendments} />}
+                editable={side === "seller" && orderChanges.isSuccess && Number.isInteger(trackedQuantity) && trackedQuantity > 0 &&
                   ["confirmed", "preparing"].includes(order.status)}
               /></div>
               <div id="project-handoff-delivery" tabIndex={-1}><OrderDelivery
@@ -1272,9 +1289,9 @@ function ThreadDetail({
                 method={order.terms.quote.method}
                 status={order.status}
                 handoff={handoff}
-                canHandoff={side === "seller" && !handoff && order.status === "preparing" &&
+                canHandoff={side === "seller" && orderChanges.isSuccess && !handoff && order.status === "preparing" &&
                   Number.isInteger(trackedQuantity) && trackedQuantity > 0 &&
-                  (!production.length || production[0].stage === "packed")}
+                  ((!production.length && !amendments.length) || production[0]?.stage === "packed")}
               /></div>
               <ShortageResolution thread={id} side={side} status={order.status} handoff={handoff} replacements={replacements} />
               {side === "buyer" && order.status === "completed" && <ReviewPurchase order={order.id} product={Boolean(requirement.product_id)} />}
@@ -1767,6 +1784,22 @@ export default function BuyerSellerJourney({
 }: {
   side?: Side;
 }) {
+  if (!marketClient && side === "buyer") return <Page translateTitle title="Buyer workspace">
+    <div className="journey-stack">
+      <p>Connected Marketplace is unavailable. You can continue in <Link to="/shop">Demo Mode</Link>.</p>
+      <details className="record journey-stack">
+        <summary>Illustrative order change</summary>
+        <p>Demo Mode · Example agreement for 100 baskets. Sixty are complete. The maker and buyer agree to change the handle size on the next 40.</p>
+        <ProductionAllocations originalQuantity={100} specification="12 cm handle" readyDate="2027-01-08" completed={60}
+          amendments={[{
+            id: "demo-amendment", request_id: "demo-request", proposal_id: "demo-proposal", version: 1,
+            accepted_at: "", accepted_by: "", first_unit: 61, last_unit: 100, effective_quantity: 100,
+            completed_at_acceptance: 60, specification: "15 cm handle", ready_date: "2027-01-10",
+            cost_delta_minor: 0, currency: "INR",
+          }]} />
+      </details>
+    </div>
+  </Page>;
   return (
     <MarketGate
       title={side === "buyer" ? "Buyer workspace" : "Seller enquiries"}
