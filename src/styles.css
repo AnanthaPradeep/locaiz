@@ -1240,7 +1240,7 @@ progress {
 }
 
 .order-overview, .order-next-action {
-  border: 1px solid currentColor;
+  border: 1px solid var(--line);
   padding: clamp(1rem, 3vw, 1.5rem);
   margin-block: 1rem;
 }
@@ -1258,8 +1258,16 @@ progress {
 .order-overview progress {
   width: 100%;
   height: 0.75rem;
-  accent-color: currentColor;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--line);
 }
+
+.order-overview progress::-webkit-progress-bar { background: var(--line); }
+.order-overview progress::-webkit-progress-value { background: var(--ink); }
+.order-overview progress::-moz-progress-bar { background: var(--ink); }
 
 .delivery-batch {
   min-width: 0;

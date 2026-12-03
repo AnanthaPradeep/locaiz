@@ -170,7 +170,7 @@ export function BatchDelivery({ batches, thread, side, method, editable, ordered
           .map((batch) => <div key={batch.id}><dt>Missing from Batch {batch.batch_number}</dt><dd>{quantityOf(batch) - receivedBy(batch)}</dd></div>)}
         </dl>
       </OrderFulfilmentSummary>
-      {next ? <OrderNextAction {...next}>Batch {next.batch}</OrderNextAction>
+      {next ? <OrderNextAction {...next} expand={next.target.endsWith("-proposal")}>Batch {next.batch}</OrderNextAction>
         : canPack ? <OrderNextAction target="prepare-delivery-batch" label="Prepare delivery batch" note="Completed units are available to pack." expand />
         : editable && maker && progress.awaitingProduction > 0
           ? <OrderNextAction target="project-handoff-production" label="Update production" note="Record the latest progress on the remaining units." />
@@ -241,7 +241,9 @@ export function BatchDelivery({ batches, thread, side, method, editable, ordered
               </li>)}
             </ol>
           </details>
-          {editable && maker && !handoff && <form key={latest?.id ?? batch.id} {...target("proposal")} className="form journey-stack order-action-target" onSubmit={act("proposal")}>
+          {editable && maker && !handoff && <details open={state !== "approve"} {...target("proposal")}>
+            <summary>{proposal ? "Revise handoff details" : "Handoff details"}</summary>
+            <form key={latest?.id ?? batch.id} className="form journey-stack" onSubmit={act("proposal")}>
             <label>Proposed {method === "shipping" ? "dispatch" : "pickup"} date<input name="date" type="date" required /></label>
             <label>{method === "shipping" ? "Destination" : "Pickup location"}<input name="destination" maxLength={500} required /></label>
             {method === "pickup" && <>
@@ -249,10 +251,10 @@ export function BatchDelivery({ batches, thread, side, method, editable, ordered
               <label>Pickup window end<input name="pickupEnd" type="datetime-local" required /></label>
             </>}
             <label>Handoff instructions<textarea name="instructions" maxLength={1000} /></label>
-            <button disabled={mutation.pending}>{proposal ? "Send revised handoff for approval" : "Send batch for approval"}</button>
-          </form>}
+            <button className="button" disabled={mutation.pending}>{proposal ? "Send revised handoff for approval" : "Send batch for approval"}</button>
+          </form></details>}
           {editable && !maker && state === "proposal" && <div {...target("approval")} className="actions order-action-target">
-            <form onSubmit={act("approve")}><button disabled={mutation.pending}>Approve batch handoff</button></form>
+            <form onSubmit={act("approve")}><button className="button" disabled={mutation.pending}>Approve batch handoff</button></form>
             <form onSubmit={act("decline")}><button className="outline" disabled={mutation.pending}>Decline batch handoff</button></form>
           </div>}
           {editable && maker && state === "approve" && <form {...target("handoff")} className="form journey-stack order-action-target" onSubmit={act("handoff")}>
@@ -261,12 +263,12 @@ export function BatchDelivery({ batches, thread, side, method, editable, ordered
               <label>Tracking number<input name="tracking" maxLength={120} required /></label>
               <label>Estimated delivery<input name="estimatedDelivery" type="date" required /></label>
             </>}
-            <button disabled={mutation.pending}>{method === "shipping" ? "Dispatch batch" : "Mark batch ready for pickup"}</button>
+            <button className="button" disabled={mutation.pending}>{method === "shipping" ? "Dispatch batch" : "Mark batch ready for pickup"}</button>
           </form>}
           {editable && !maker && (state === "handoff" || state === "accept_replacement") && <form {...target("receipt")} className="form journey-stack order-action-target"
             onSubmit={act(state === "handoff" ? "receipt" : "replacement_receipt")}>
             <label>Quantity received<input name="quantity" type="number" min="0" max={state === "handoff" ? remaining : Number(replacement?.quantity)} required /></label>
-            <button disabled={mutation.pending}>Confirm {state === "handoff" ? "batch" : "replacement"} receipt</button>
+            <button className="button" disabled={mutation.pending}>Confirm {state === "handoff" ? "batch" : "replacement"} receipt</button>
           </form>}
           {editable && maker && canReplace && <form {...target("replacement")} className="form journey-stack order-action-target" onSubmit={act("replacement")}>
             <label>Replacement quantity<input name="quantity" type="number" min="1" max={remaining} required /></label>

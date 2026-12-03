@@ -43,7 +43,7 @@ export function OrderNextAction({ label, note, target, expand, children }: {
 }) {
   return <section className="order-next-action" aria-label="Next action">
     <div><h4>Next action{children && <> · {children}</>}</h4><p>{note}</p></div>
-    <button type="button" onClick={() => {
+    <button type="button" className="button" onClick={() => {
       const destination = document.getElementById(target);
       if (expand && destination instanceof HTMLDetailsElement) destination.open = true;
       destination?.scrollIntoView({ block: "start" });
