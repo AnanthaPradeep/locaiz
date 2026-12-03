@@ -77,3 +77,7 @@ See [Sourcing Project Decisions](docs/SOURCING-PROJECT-DECISIONS.md) for private
 ### Shared specification revisions
 
 See [Sourcing brief revisions](docs/SOURCING-BRIEF-REVISIONS.md) for version history, private drafts and maker acknowledgement.
+
+### Post-confirmation order changes
+
+See [Post-confirmation order changes](docs/POST-CONFIRMATION-CHANGES.md) for scope, order history and data safeguards.

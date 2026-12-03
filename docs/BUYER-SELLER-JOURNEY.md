@@ -21,3 +21,7 @@ Use the CI workflow as the reference for disposable Supabase setup and seeded ac
 ## Shared brief revisions
 
 See [Sourcing brief revisions](SOURCING-BRIEF-REVISIONS.md) for version history, private drafts, maker acknowledgement and quote eligibility.
+
+## Post-confirmation order changes
+
+See [Post-confirmation order changes](POST-CONFIRMATION-CHANGES.md) for the buyer request, maker proposal, acceptance and production allocation workflow.

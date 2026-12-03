@@ -149,3 +149,7 @@ Connected buyers can save one private decision per project RFQ, compare quote re
 ### Shared specification revisions
 
 See [Sourcing brief revisions](SOURCING-BRIEF-REVISIONS.md) for version history, private drafts, maker acknowledgement and quote eligibility.
+
+### Post-confirmation order changes
+
+The connected order conversation supports jointly agreed changes with immutable proposals and amendments, completed-unit protection, effective totals and allocation-specific ready dates. Demo Mode shows an illustrative allocation.

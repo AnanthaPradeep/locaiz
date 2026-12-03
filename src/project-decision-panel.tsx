@@ -192,6 +192,7 @@ type ProjectOrder = {
   id: string; status: string; original_ready_date: string | null;
   terms: { requirement: { quantity: number; unit: string }; quote: { currency: string; method: "shipping" | "pickup" }; approvedSample?: JourneySample };
   journey_production_updates: Pick<ProductionUpdate, "revision" | "stage" | "completed_quantity" | "ready_date">[];
+  journey_order_amendments: { version: number; effective_quantity: number }[];
   journey_order_handoffs: { received_quantity: number | null; estimated_delivery: string | null; journey_order_replacements: { quantity: number; expected_date: string; received_quantity: number | null }[] } | null;
 };
 
@@ -202,7 +203,7 @@ function ProjectHandoff({ user, project, maker, quote, requirement }: { user: st
     queryFn: async () => {
       const client = marketClient!;
       const [order, sample] = await Promise.all([
-        client.from("journey_orders").select("id,status,original_ready_date,terms,journey_production_updates(revision,stage,completed_quantity,ready_date),journey_order_handoffs(received_quantity,estimated_delivery,journey_order_replacements(quantity,expected_date,received_quantity))")
+        client.from("journey_orders").select("id,status,original_ready_date,terms,journey_production_updates(revision,stage,completed_quantity,ready_date),journey_order_handoffs(received_quantity,estimated_delivery,journey_order_replacements(quantity,expected_date,received_quantity)),journey_order_amendments(version,effective_quantity)")
           .eq("thread_id", maker.id).eq("quote_id", quote.id).maybeSingle().overrideTypes<ProjectOrder, { merge: false }>(),
         client.from("journey_samples").select("id,quote_revision,quantity,cost_minor,currency,lead_days,delivery,status,feedback")
           .eq("thread_id", maker.id).eq("quote_id", quote.id).maybeSingle().overrideTypes<JourneySample, { merge: false }>(),
@@ -216,6 +217,9 @@ function ProjectHandoff({ user, project, maker, quote, requirement }: { user: st
   const latest = order?.journey_production_updates.reduce<ProjectOrder["journey_production_updates"][number] | undefined>(
     (current, update) => !current || update.revision > current.revision ? update : current, undefined);
   const delivery = order?.journey_order_handoffs;
+  const amendment = order?.journey_order_amendments.reduce<ProjectOrder["journey_order_amendments"][number] | undefined>(
+    (current, item) => !current || item.version > current.version ? item : current, undefined);
+  const effectiveQuantity = amendment?.effective_quantity ?? order?.terms.requirement.quantity;
   const replacements = delivery?.journey_order_replacements ?? [];
   const received = delivery?.received_quantity == null ? undefined
     : delivery.received_quantity + replacements.reduce((sum, item) => sum + (item.received_quantity ?? 0), 0);
@@ -231,12 +235,13 @@ function ProjectHandoff({ user, project, maker, quote, requirement }: { user: st
     {progress.isError && <button type="button" className="outline" onClick={() => void progress.refetch()}>Retry tracking</button>}
     {sample && <><p>Sample · {sample.status === "approved" ? "Approved by buyer" : sampleStatus[sample.status]}</p><SampleDetails sample={sample} /></>}
     {order && <>
-      <p>Order {order.id} · {order.status} · {order.terms.requirement.quantity} {order.terms.requirement.unit} · {order.terms.quote.currency}</p>
+      <p>Order {order.id} · {order.status} · {effectiveQuantity} {order.terms.requirement.unit} · {order.terms.quote.currency}</p>
+      {amendment && <p>Amendment {amendment.version} recorded · Original quantity {order.terms.requirement.quantity}</p>}
       {latest && <p>{productionStages[latest.stage]} · {latest.completed_quantity} complete</p>}
       {(latest?.ready_date || order.original_ready_date) && <p>Expected readiness {latest?.ready_date ?? order.original_ready_date}</p>}
       <p>{order.terms.quote.method === "pickup" ? "Pickup" : "Shipping"} · {delivery ? "Handoff recorded" : "Delivery pending"}{delivery?.estimated_delivery && " · " + delivery.estimated_delivery}</p>
       {order.terms.approvedSample && !sample && <SampleDetails sample={order.terms.approvedSample} />}
-      {received !== undefined && <p>Received {received} of {order.terms.requirement.quantity}{received < order.terms.requirement.quantity && " · Shortage outstanding"}</p>}
+      {received !== undefined && <p>Received {received} of {effectiveQuantity}{effectiveQuantity !== undefined && received < effectiveQuantity && " · Shortage outstanding"}</p>}
       {replacements.filter(({ received_quantity }) => received_quantity === null).map((item) =>
         <p key={item.expected_date + item.quantity}>Replacement proposed · {item.quantity} · expected {item.expected_date}</p>)}
     </>}
