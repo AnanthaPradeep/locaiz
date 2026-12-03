@@ -1,5 +1,9 @@
 # Implementation status
 
+## Order detail redesign
+
+The connected order panel leads with order identity, receipt progress, and the next buyer or maker action. Existing delivery actions and project links are retained. See [order detail UX](ORDER-DETAIL-UX-REDESIGN.md).
+
 ## Batch readiness and partial delivery
 
 Connected bulk orders can reserve completed allocation ranges as packed batches, ask the buyer to approve each shipping or pickup plan, and record receipts and replacements by batch. Orders with existing single-delivery records continue through their original workflow. See [batch delivery](BATCH-DELIVERY.md).

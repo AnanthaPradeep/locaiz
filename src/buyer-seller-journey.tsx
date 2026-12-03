@@ -20,7 +20,8 @@ import { craftBriefLines, fieldsForCraft, requestedSample, sampleQuoteTerms, spl
 import { SampleDetails, SampleHandoff, type JourneySample } from "./sample-handoff";
 import { ProductionTracker, type ProductionUpdate } from "./production-tracker";
 import { OrderDelivery, type OrderHandoff } from "./order-delivery";
-import { BatchDelivery, useDeliveryBatches } from "./batch-delivery";
+import { OrderDetailHeader, OrderFulfilmentSummary, OrderNextAction } from "./order-detail";
+import { BatchDelivery, batchProgress, batchStatus, useDeliveryBatches } from "./batch-delivery";
 import { effectiveAllocations, openChangeStatuses } from "./order-change-model";
 import { OrderChangePanel, ProductionAllocations, useOrderChanges } from "./order-change-panel";
 import { Page } from "./page";
@@ -830,6 +831,21 @@ function ThreadDetail({
   const production = (order?.journey_production_updates ?? []) as ProductionUpdate[];
   const originalQuantity = Number(order?.terms.requirement?.quantity);
   const trackedQuantity = amendments[0]?.effective_quantity ?? originalQuantity;
+  const legacyReceived = (handoff?.received_quantity ?? 0) + replacements.reduce((sum, item) => sum + (item.received_quantity ?? 0), 0);
+  const batchSummary = batchMode ? batchProgress(batches, trackedQuantity, production[0]?.completed_quantity ?? 0) : undefined;
+  let fulfilmentStatus = ({
+    confirmed: "Confirmed", preparing: "Production in progress", dispatched: "Dispatched",
+    ready: "Ready for pickup", completed: "Completed", cancelled: "Cancelled", disputed: "Disputed",
+  } as Record<string, string>)[order?.status ?? ""] ?? "Order";
+  if (batchSummary && order?.status === "preparing") {
+    const statuses = batches.map((batch) => batchStatus(batch, order.terms.quote.method));
+    if (batchSummary.openShortage) fulfilmentStatus = "Shortage open";
+    else if (batchSummary.received) fulfilmentStatus = "Partially received";
+    else if (statuses.includes("Ready for pickup")) fulfilmentStatus = "Ready for pickup";
+    else if (batchSummary.handedOff) fulfilmentStatus = batchSummary.handedOff < trackedQuantity ? "Partially dispatched" : "Dispatched";
+    else if (statuses.includes("Awaiting buyer approval")) fulfilmentStatus = "Awaiting buyer approval";
+    else fulfilmentStatus = batchSummary.packed < trackedQuantity ? "Partially packed" : "Packed";
+  }
   const originalSpecification = String(order?.terms.requirement?.specifications ?? requirement.specifications ?? "");
   const actionable =
     latest && brief && latest.brief_revision_id === brief.id && new Date(latest.expires_at).getTime() > Date.now() && !order;
@@ -1253,43 +1269,20 @@ function ThreadDetail({
           )}
           {order && (
             <div className="journey-panel" id="project-handoff-order" tabIndex={-1}>
-              <h3>Order {order.id.slice(0, 8)}</h3>
-              {order.terms.approvedSample && (
-                <section aria-label="Approved sample on order">
-                  <h4>Approved sample</h4>
-                  <SampleDetails sample={order.terms.approvedSample as JourneySample} />
-                </section>
-              )}
-              <p>
-                {order.status} · {order.terms.quote.method} ·{" "}
-                {price(order.terms.totalMinor, order.terms.quote.currency)}
-              </p>
-              <p>
-                Expected by {order.terms.estimatedDate} · Payment status
-                unrecorded
-              </p>
-              {orderChanges.isPending && <p role="status">Loading order changes</p>}
-              {orderChanges.isError && <button className="outline" onClick={() => void orderChanges.refetch()}>Retry order changes</button>}
-              {orderChanges.data && Number.isInteger(originalQuantity) && originalQuantity > 0 && <OrderChangePanel
-                thread={id} side={side} status={order.status} quantity={trackedQuantity}
-                originalQuantity={originalQuantity} originalSpecification={originalSpecification} originalReady={order.original_ready_date}
-                currency={order.terms.quote.currency} originalMinor={order.terms.totalMinor}
-                hasHandoff={!!handoff || batchMode || !batchQuery.isSuccess} progress={production[0]} requests={orderChanges.data.requests} amendments={amendments} />}
-              <div id="project-handoff-production" tabIndex={-1}><ProductionTracker
-                thread={id}
-                quantity={Number.isInteger(trackedQuantity) && trackedQuantity > 0 ? trackedQuantity : requirement.quantity}
-                original={order.original_ready_date}
-                updates={production}
-                orderVersion={amendments[0]?.version ?? 0}
-                quantityAt={(createdAt) => amendments.find(({ accepted_at }) => Date.parse(accepted_at) <= Date.parse(createdAt))?.effective_quantity ?? originalQuantity}
-                allocations={amendments.length > 0 && <ProductionAllocations originalQuantity={originalQuantity}
-                  specification={originalSpecification} readyDate={order.original_ready_date} completed={production[0]?.completed_quantity ?? 0} amendments={amendments} />}
-                editable={side === "seller" && orderChanges.isSuccess && Number.isInteger(trackedQuantity) && trackedQuantity > 0 &&
-                  ["confirmed", "preparing"].includes(order.status)}
-              /></div>
+              <OrderDetailHeader reference={order.id.slice(0, 8)}
+                title={order.terms.requirement?.title ?? requirement.title} side={side}
+                method={order.terms.quote.method} commercial={price(order.terms.totalMinor, order.terms.quote.currency)}
+                status={fulfilmentStatus} />
+              {handoff && <OrderFulfilmentSummary ordered={handoff.ordered_quantity} received={legacyReceived}>
+                {handoff.received_quantity !== null && legacyReceived < handoff.ordered_quantity &&
+                  <p>{handoff.ordered_quantity - legacyReceived} units in open shortage</p>}
+              </OrderFulfilmentSummary>}
+              {handoff && side === "buyer" && handoff.received_quantity === null && ["dispatched", "ready"].includes(order.status) &&
+                <OrderNextAction target="legacy-receipt" label="Confirm receipt" note="Enter the quantity received from this handoff." />}
               <div id="project-handoff-delivery" tabIndex={-1}>
+                {!handoff && batchQuery.isPending && <p role="status">Loading delivery progress</p>}
                 {batchQuery.isError && <button className="outline" onClick={() => void batchQuery.refetch()}>Retry batch delivery</button>}
-                {!handoff && batchQuery.isSuccess && orderChanges.isSuccess && Number.isInteger(trackedQuantity) && trackedQuantity > 0 &&
+                {!handoff && batchQuery.isSuccess && orderChanges.isSuccess && (batchMode || ["confirmed", "preparing"].includes(order.status)) && Number.isInteger(trackedQuantity) && trackedQuantity > 0 &&
                   (order.terms.quote.method === "shipping" || order.terms.quote.method === "pickup") && <BatchDelivery
                     key={order.id} batches={batches} thread={id} side={side} method={order.terms.quote.method}
                     editable={order.status === "preparing" && !orderChanges.data.requests.some(({ status }) => openChangeStatuses.includes(status))}
@@ -1308,6 +1301,32 @@ function ThreadDetail({
                   ((!production.length && !amendments.length) || production[0]?.stage === "packed")}
               />}</div>
               <ShortageResolution thread={id} side={side} status={order.status} handoff={handoff} replacements={replacements} />
+              <div id="project-handoff-production" tabIndex={-1}><ProductionTracker
+                thread={id}
+                quantity={Number.isInteger(trackedQuantity) && trackedQuantity > 0 ? trackedQuantity : requirement.quantity}
+                original={order.original_ready_date}
+                updates={production}
+                orderVersion={amendments[0]?.version ?? 0}
+                quantityAt={(createdAt) => amendments.find(({ accepted_at }) => Date.parse(accepted_at) <= Date.parse(createdAt))?.effective_quantity ?? originalQuantity}
+                allocations={amendments.length > 0 && <ProductionAllocations originalQuantity={originalQuantity}
+                  specification={originalSpecification} readyDate={order.original_ready_date} completed={production[0]?.completed_quantity ?? 0} amendments={amendments} />}
+                editable={side === "seller" && orderChanges.isSuccess && Number.isInteger(trackedQuantity) && trackedQuantity > 0 &&
+                  ["confirmed", "preparing"].includes(order.status)}
+              /></div>
+              {orderChanges.isPending && <p role="status">Loading order changes</p>}
+              {orderChanges.isError && <button className="outline" onClick={() => void orderChanges.refetch()}>Retry order changes</button>}
+              {orderChanges.data && Number.isInteger(originalQuantity) && originalQuantity > 0 && <OrderChangePanel
+                thread={id} side={side} status={order.status} quantity={trackedQuantity}
+                originalQuantity={originalQuantity} originalSpecification={originalSpecification} originalReady={order.original_ready_date}
+                currency={order.terms.quote.currency} originalMinor={order.terms.totalMinor}
+                hasHandoff={!!handoff || batchMode || !batchQuery.isSuccess} progress={production[0]} requests={orderChanges.data.requests} amendments={amendments} />}
+              {order.terms.approvedSample && (
+                <section aria-label="Approved sample on order">
+                  <h4>Approved sample</h4>
+                  <SampleDetails sample={order.terms.approvedSample as JourneySample} />
+                </section>
+              )}
+              <p>{order.terms.estimatedDate && <>Expected by {order.terms.estimatedDate} ? </>}Payment status unrecorded</p>
               {side === "buyer" && order.status === "completed" && <ReviewPurchase order={order.id} product={Boolean(requirement.product_id)} />}
               {side === "buyer" && order.status === "completed" && (
                 <div className="journey-stack">

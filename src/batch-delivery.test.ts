@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { batchProgress, type DeliveryBatch } from "./batch-delivery";
+import { batchNextAction, batchProgress, batchStatus, type DeliveryBatch } from "./batch-delivery";
 
 function batch(first: number, last: number, events: DeliveryBatch["journey_batch_events"] = []): DeliveryBatch {
   return {
@@ -26,5 +26,13 @@ describe("batch delivery progress", () => {
     expect(batchProgress([reconciled, dispatched], 100, 100)).toMatchObject({
       received: 60, openShortage: 0, awaitingProduction: 0, awaitingReceipt: 40, outstanding: 40,
     });
+  });
+  it("chooses receipt ahead of another approval, with role-specific targets", () => {
+    const proposed = batch(1, 60, [event("proposal", 60, 1)]);
+    const dispatched = batch(61, 100, [event("handoff", 40, 1)]);
+    expect(batchNextAction([proposed, dispatched], false, "shipping")?.target).toBe("batch-61-receipt");
+    expect(batchNextAction([proposed, dispatched], true, "shipping")).toBeUndefined();
+    expect(batchStatus(dispatched, "pickup")).toBe("Ready for pickup");
+    expect(batchStatus(batch(1, 60, short), "shipping")).toBe("Shortage open");
   });
 });

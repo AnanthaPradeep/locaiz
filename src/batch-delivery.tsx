@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMarketMutation } from "./market-account";
 import { marketClient } from "./market-foundation";
 import { effectiveAllocations } from "./order-change-model";
+import { OrderFulfilmentSummary, OrderNextAction } from "./order-detail";
 
 type Command = "pack" | "proposal" | "approve" | "decline" | "handoff" | "receipt" |
   "replacement" | "accept_replacement" | "replacement_receipt" | "unresolved";
@@ -49,6 +50,44 @@ const receivedBy = (batch: DeliveryBatch) => batch.journey_batch_events
   .filter(({ kind }) => kind === "receipt" || kind === "replacement_receipt")
   .reduce((sum, event) => sum + Number(event.details.quantity), 0);
 
+const latestEvent = (batch: DeliveryBatch) => batch.journey_batch_events.reduce<BatchEvent | undefined>(
+  (latest, event) => !latest || event.sequence > latest.sequence ? event : latest, undefined);
+
+export function batchStatus(batch: DeliveryBatch, method: "shipping" | "pickup") {
+  switch (latestEvent(batch)?.kind) {
+    case "proposal": return "Awaiting buyer approval";
+    case "approve": return "Approved for handoff";
+    case "decline": return "Handoff declined";
+    case "handoff": return method === "shipping" ? "Dispatched" : "Ready for pickup";
+    case "replacement": return "Replacement proposed";
+    case "accept_replacement": return "Replacement accepted";
+    case "unresolved": return "Shortage open";
+    case "receipt":
+    case "replacement_receipt": return receivedBy(batch) === quantityOf(batch) ? "Receipt confirmed" : "Shortage open";
+    default: return "Packed";
+  }
+}
+
+export function batchNextAction(batches: DeliveryBatch[], maker: boolean, method: "shipping" | "pickup") {
+  const rules = maker ? [
+    { matches: (state?: BatchEvent["kind"]) => state === "approve", label: method === "shipping" ? "Dispatch batch" : "Mark ready for pickup", note: "The buyer approved this handoff.", target: "handoff" },
+    { matches: (state?: BatchEvent["kind"]) => !state || state === "decline", label: "Request handoff approval", note: "Share the handoff details with the buyer.", target: "proposal" },
+    { matches: (state?: BatchEvent["kind"]) => state === "receipt" || state === "replacement_receipt" || state === "unresolved",
+      label: "Propose replacement", note: "Offer a replacement for the missing units.", target: "replacement" },
+  ] : [
+    { matches: (state?: BatchEvent["kind"]) => state === "handoff", label: "Confirm receipt", note: "Enter the quantity you received.", target: "receipt" },
+    { matches: (state?: BatchEvent["kind"]) => state === "proposal", label: "Review handoff", note: "Review the handoff details before approving.", target: "approval" },
+    { matches: (state?: BatchEvent["kind"]) => state === "replacement", label: "Review replacement", note: "Review the maker’s replacement proposal.", target: "replacement-review" },
+    { matches: (state?: BatchEvent["kind"]) => state === "accept_replacement", label: "Confirm replacement receipt", note: "Enter the replacement quantity you received.", target: "receipt" },
+    { matches: (state?: BatchEvent["kind"]) => state === "receipt" || state === "replacement_receipt",
+      label: "Review shortage", note: "Review the missing quantity for this batch.", target: "shortage" },
+  ];
+  for (const rule of rules) {
+    const batch = batches.find((item) => rule.matches(latestEvent(item)?.kind) && receivedBy(item) < quantityOf(item));
+    if (batch) return { label: rule.label, note: rule.note, target: `batch-${batch.id}-${rule.target}`, batch: batch.batch_number };
+  }
+}
+
 export function batchProgress(batches: DeliveryBatch[], ordered: number, completed: number) {
   const packed = batches.reduce((sum, batch) => sum + quantityOf(batch), 0);
   const handedOff = batches.filter((batch) => batch.journey_batch_events.some(({ kind }) => kind === "handoff"))
@@ -88,6 +127,13 @@ export function BatchDelivery({ batches, thread, side, method, editable, ordered
   const progress = batchProgress(batches, ordered, completed);
   const maker = side === "seller";
   const eligible = allocations.filter(({ first }) => first <= completed);
+  const canPack = editable && maker && progress.awaitingPacking > 0 && eligible.length > 0;
+  const next = editable ? batchNextAction(batches, maker, method) : undefined;
+  const unitsAt = (kind: BatchEvent["kind"]) => batches
+    .filter((batch) => latestEvent(batch)?.kind === kind)
+    .reduce((sum, batch) => sum + quantityOf(batch), 0);
+  const awaitingApproval = unitsAt("proposal");
+  const approved = unitsAt("approve");
 
   function submit(event: FormEvent<HTMLFormElement>, action: Command, batch?: DeliveryBatch, reference?: string) {
     event.preventDefault();
@@ -109,20 +155,30 @@ export function BatchDelivery({ batches, thread, side, method, editable, ordered
     }, action === "pack" ? "Batch packed." : labels[action] + ".");
   }
 
-  if (!batches.length && !(editable && maker && eligible.length)) return null;
   return (
     <section className="record journey-stack" aria-label="Batch delivery">
-      <h4>Batch delivery</h4>
-      {batches.length > 0 && <dl className="batch-progress">
+      <OrderFulfilmentSummary ordered={ordered} received={progress.received}>
+        <dl className="batch-progress">
         {([
-          ["Ordered", progress.ordered], ["Production completed", progress.completed], ["Packed", progress.packed],
-          ["Handed off", progress.handedOff], ["Received", progress.received], ["Open shortage", progress.openShortage],
-          ["Awaiting production", progress.awaitingProduction], ["Awaiting packing", progress.awaitingPacking],
-          ["Awaiting handoff", progress.awaitingHandoff], ["Awaiting receipt", progress.awaitingReceipt],
-          ["Outstanding", progress.outstanding],
-        ] as const).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-      </dl>}
-      {editable && maker && progress.awaitingPacking > 0 && <details>
+          ["Awaiting production", completed || batches.length ? progress.awaitingProduction : 0],
+          ["Awaiting packing", progress.awaitingPacking],
+          ["Packed, handoff proposal needed", progress.awaitingHandoff - awaitingApproval - approved],
+          ["Awaiting buyer approval", awaitingApproval], ["Approved, awaiting handoff", approved],
+          ["Awaiting receipt", progress.awaitingReceipt],
+        ] as const).filter(([, value]) => value > 0).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+        {batches.filter((batch) => batch.journey_batch_events.some(({ kind }) => kind === "receipt") && receivedBy(batch) < quantityOf(batch))
+          .map((batch) => <div key={batch.id}><dt>Missing from Batch {batch.batch_number}</dt><dd>{quantityOf(batch) - receivedBy(batch)}</dd></div>)}
+        </dl>
+      </OrderFulfilmentSummary>
+      {next ? <OrderNextAction {...next}>Batch {next.batch}</OrderNextAction>
+        : canPack ? <OrderNextAction target="prepare-delivery-batch" label="Prepare delivery batch" note="Completed units are available to pack." expand />
+        : editable && maker && progress.awaitingProduction > 0
+          ? <OrderNextAction target="project-handoff-production" label="Update production" note="Record the latest progress on the remaining units." />
+          : batches.length > 0 && <p>{maker && batches.some((batch) => latestEvent(batch)?.kind === "proposal")
+            ? "Awaiting buyer approval." : "No action needed right now."}</p>}
+      <h4>Delivery batches</h4>
+      {!batches.length && !canPack && <p>No delivery batches yet.</p>}
+      {canPack && <details className="order-action-target" id="prepare-delivery-batch" tabIndex={-1}>
         <summary>Prepare Delivery Batch</summary>
         <p>Confirm the selected completed units have been packed. Packing the first batch locks the order allocations.</p>
         {eligible.map(({ first, last, specificationVersion, readyDate }) => {
@@ -153,11 +209,18 @@ export function BatchDelivery({ batches, thread, side, method, editable, ordered
         const canReplace = hasReceipt && remaining > 0 && state !== "accept_replacement";
         const act = (action: Command) => (event: FormEvent<HTMLFormElement>) => submit(event, action, batch, latest?.id);
         const plan = handoff ?? proposal;
-        return <article key={batch.id} className="record journey-stack">
-          <h5>Batch {batch.batch_number} · {quantityOf(batch)} units</h5>
-          <p>Units {batch.first_unit}–{batch.last_unit} · Specification v{batch.specification_version} · Ready {batch.ready_date}</p>
-          {batch.specification && <p className="journey-message">{batch.specification}</p>}
-          {batch.note && <p className="journey-message">{batch.note}</p>}
+        const target = (name: string) => ({ id: `batch-${batch.id}-${name}`, tabIndex: -1, className: "order-action-target" });
+        return <article key={batch.id} className="record journey-stack delivery-batch">
+          <header className="delivery-batch-header">
+            <h5>Batch {batch.batch_number} · {quantityOf(batch)} units</h5>
+            <span className="order-status">{batchStatus(batch, method)}</span>
+          </header>
+          <p>{batch.specification_version ? `Amendment ${batch.specification_version}` : "Original specification"} · Units {batch.first_unit}–{batch.last_unit} · Planned ready {batch.ready_date}</p>
+          {(batch.specification || batch.note) && <details>
+            <summary>Specification and notes</summary>
+            {batch.specification && <p className="journey-message">{batch.specification}</p>}
+            {batch.note && <p className="journey-message">{batch.note}</p>}
+          </details>}
           {plan && <div>
             <p>{method === "shipping" ? "Shipping" : "Pickup"} · {plan.destination} · {plan.date}</p>
             {plan.pickupStart && <p>{localTime(plan.pickupStart)} – {localTime(plan.pickupEnd)} (your local time)</p>}
@@ -175,7 +238,7 @@ export function BatchDelivery({ batches, thread, side, method, editable, ordered
               </li>)}
             </ol>
           </details>
-          {editable && maker && !handoff && <form key={latest?.id ?? batch.id} className="form journey-stack" onSubmit={act("proposal")}>
+          {editable && maker && !handoff && <form key={latest?.id ?? batch.id} {...target("proposal")} className="form journey-stack order-action-target" onSubmit={act("proposal")}>
             <label>Proposed {method === "shipping" ? "dispatch" : "pickup"} date<input name="date" type="date" required /></label>
             <label>{method === "shipping" ? "Destination" : "Pickup location"}<input name="destination" maxLength={500} required /></label>
             {method === "pickup" && <>
@@ -185,11 +248,11 @@ export function BatchDelivery({ batches, thread, side, method, editable, ordered
             <label>Handoff instructions<textarea name="instructions" maxLength={1000} /></label>
             <button disabled={mutation.pending}>{proposal ? "Send revised handoff for approval" : "Send batch for approval"}</button>
           </form>}
-          {editable && !maker && state === "proposal" && <div className="actions">
+          {editable && !maker && state === "proposal" && <div {...target("approval")} className="actions order-action-target">
             <form onSubmit={act("approve")}><button disabled={mutation.pending}>Approve batch handoff</button></form>
             <form onSubmit={act("decline")}><button className="outline" disabled={mutation.pending}>Decline batch handoff</button></form>
           </div>}
-          {editable && maker && state === "approve" && <form className="form journey-stack" onSubmit={act("handoff")}>
+          {editable && maker && state === "approve" && <form {...target("handoff")} className="form journey-stack order-action-target" onSubmit={act("handoff")}>
             {method === "shipping" && <>
               <label>Carrier<input name="carrier" maxLength={120} required /></label>
               <label>Tracking number<input name="tracking" maxLength={120} required /></label>
@@ -197,21 +260,21 @@ export function BatchDelivery({ batches, thread, side, method, editable, ordered
             </>}
             <button disabled={mutation.pending}>{method === "shipping" ? "Dispatch batch" : "Mark batch ready for pickup"}</button>
           </form>}
-          {editable && !maker && (state === "handoff" || state === "accept_replacement") && <form className="form journey-stack"
+          {editable && !maker && (state === "handoff" || state === "accept_replacement") && <form {...target("receipt")} className="form journey-stack order-action-target"
             onSubmit={act(state === "handoff" ? "receipt" : "replacement_receipt")}>
             <label>Quantity received<input name="quantity" type="number" min="0" max={state === "handoff" ? remaining : Number(replacement?.quantity)} required /></label>
             <button disabled={mutation.pending}>Confirm {state === "handoff" ? "batch" : "replacement"} receipt</button>
           </form>}
-          {editable && maker && canReplace && <form className="form journey-stack" onSubmit={act("replacement")}>
+          {editable && maker && canReplace && <form {...target("replacement")} className="form journey-stack order-action-target" onSubmit={act("replacement")}>
             <label>Replacement quantity<input name="quantity" type="number" min="1" max={remaining} required /></label>
             <label>Expected replacement date<input name="date" type="date" required /></label>
             <label>Replacement instructions<textarea name="instructions" maxLength={1000} /></label>
             <button disabled={mutation.pending}>Propose replacement</button>
           </form>}
-          {editable && !maker && state === "replacement" && <form onSubmit={act("accept_replacement")}>
+          {editable && !maker && state === "replacement" && <form {...target("replacement-review")} onSubmit={act("accept_replacement")}>
             <button disabled={mutation.pending}>Accept replacement</button>
           </form>}
-          {editable && !maker && hasReceipt && remaining > 0 && state !== "unresolved" && <form onSubmit={act("unresolved")}>
+          {editable && !maker && hasReceipt && remaining > 0 && state !== "unresolved" && <form {...target("shortage")} onSubmit={act("unresolved")}>
             <button className="outline" disabled={mutation.pending}>Report unresolved shortage</button>
           </form>}
         </article>;
