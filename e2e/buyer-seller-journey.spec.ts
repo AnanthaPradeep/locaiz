@@ -160,7 +160,7 @@ test("@journey a buyer and supplier exchange private files, revise a quote, and 
     ).toBe(true);
     await b.getByRole("button", { name: "Select quote", exact: true }).click();
     await expect(b.getByText(/Quote selected/)).toBeVisible();
-    await expect(b.getByRole("heading", { name: /^Order / })).toHaveCount(0);
+    await expect(b.getByRole("heading", { level: 3, name: /^Order [0-9a-f]{8}$/ })).toHaveCount(0);
     await b
       .getByRole("button", { name: "Shortlist quote", exact: true })
       .click();
@@ -202,7 +202,7 @@ test("@journey a buyer and supplier exchange private files, revise a quote, and 
     await expect(
       b.getByRole("heading", { name: "Order " + savedOrderId!.slice(0, 8), exact: true }),
     ).toBeVisible();
-    await expect(b.getByRole("heading", { name: /^Order / })).toHaveCount(1);
+    await expect(b.getByRole("heading", { level: 3, name: /^Order [0-9a-f]{8}$/ })).toHaveCount(1);
     await expect(b.getByText(/Payment status unrecorded/)).toBeVisible();
     await b.getByRole("link", { name: "My Buying Journey" }).click();
     await b.getByLabel("Activity type").selectOption("Orders");
@@ -285,6 +285,10 @@ test("public buyer workspace offers Demo Mode when disconnected", async ({
     "href",
     "#/shop",
   );
+  await page.getByText("Illustrative order change", { exact: true }).click();
+  const example = page.getByRole("region", { name: "Effective specification allocations" });
+  await expect(example).toContainText("Units 1–60 · Original specification");
+  await expect(example).toContainText("Units 61–100 · Amendment 1");
 });
 
 test("@journey a stock reservation is requested and separately approved", async ({

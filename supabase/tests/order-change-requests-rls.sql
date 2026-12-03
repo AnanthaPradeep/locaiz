@@ -55,6 +55,13 @@ select set_config('change.propose',jsonb_build_object('thread',current_setting('
  'requestKey',gen_random_uuid(),'affected',40,'specification','15 cm handles','readyDate',current_date+7,
  'delta',900,'charges','pending','notes','Extra handle work','expectedProduction',1,'expectedOrderVersion',0,'expectedOrderStatus','preparing')::text,true);
 select set_config('change.quote',public.journey_order_change('propose',current_setting('change.propose')::jsonb)::text,true);
+do $$begin
+  begin
+    perform public.journey_order_change('accept',jsonb_build_object('thread',current_setting('change.thread'),
+      'request',current_setting('change.request'),'proposal',current_setting('change.quote'),'revision',1,'requestKey',gen_random_uuid()));
+    raise exception 'Maker approved the buyer decision';
+  exception when insufficient_privilege then null; end;
+end $$;
 select public.journey_record_production(jsonb_build_object('thread',current_setting('change.thread'),
  'requestKey',gen_random_uuid(),'expectedRevision',1,'stage','making','completed',70,'readyDate',current_date+5));
 reset role;
@@ -62,6 +69,10 @@ reset role;
 select set_config('request.jwt.claim.sub',(select id::text from auth.users where email='buyer-a@stock.example.com'),true);
 set local role authenticated;
 do $$begin
+  begin
+    perform public.journey_order_change('propose',current_setting('change.propose')::jsonb);
+    raise exception 'Buyer forged a maker proposal';
+  exception when insufficient_privilege then null; end;
   begin
     perform public.journey_order_change('accept',jsonb_build_object('thread',current_setting('change.thread'),
       'request',current_setting('change.request'),'proposal',current_setting('change.quote'),'revision',1,'requestKey',gen_random_uuid()));
@@ -93,6 +104,10 @@ begin
   then raise exception 'Amendment did not isolate the unfinished range'; end if;
   if (select terms #>> '{requirement,specifications}' from public.journey_orders where id=current_setting('change.order')::uuid)<>'12 cm handles'
   then raise exception 'Amendment rewrote the order snapshot'; end if;
+  begin
+    update public.journey_order_amendments set cost_delta_minor=0 where id=change_id;
+    raise exception 'Buyer rewrote an accepted amendment';
+  exception when insufficient_privilege then null; end;
 end $$;
 reset role;
 
