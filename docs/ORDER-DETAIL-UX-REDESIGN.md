@@ -1,5 +1,7 @@
 # Order detail and delivery status
 
+The [Seller fulfilment calendar](SELLER-FULFILMENT-CALENDAR.md) links to the same authorised forms.
+
 The [Orders view](ORDERS-THAT-NEED-ATTENTION.md) links straight to eligible buyer and maker forms using the same batch action rules.
 
 The order panel opens with its reference, requirement title and fulfilment state. Receipt progress uses the effective order quantity and the existing batch receipt calculation. A native progress bar gives the received and outstanding quantities a screen-reader label. Nonzero pending quantities distinguish unfinished production, packing, approval, handoff, receipt and batch shortages.

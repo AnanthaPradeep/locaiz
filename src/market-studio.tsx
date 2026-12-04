@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Link, useSearchParams } from "react-router-dom";
 import { OrderAttentionList } from "./order-attention-list";
+import { SellerCalendar } from "./seller-calendar";
 import { useQuery } from "@tanstack/react-query";
 import { MarketGate, useMarketMutation } from "./market-account";
 import {
@@ -779,6 +780,8 @@ function Studio({ session }: { session: Session }) {
   const [params, setParams] = useSearchParams();
   const choice = params.get("business");
   const showOrders = params.get("view") === "orders";
+  const showCalendar = params.get("view") === "calendar";
+  const showCatalogue = !showOrders && !showCalendar;
   const context = useQuery({
     queryKey: ["market", "context", session.user.id],
     queryFn: readMarketContext,
@@ -790,7 +793,7 @@ function Studio({ session }: { session: Session }) {
     <section className="market-stack">
       <Link to="/account/sign-in">Account settings</Link>
       <nav className="panel-nav" aria-label="Seller Studio">
-        <button type="button" className="outline" aria-pressed={!showOrders} onClick={() => {
+        <button type="button" className="outline" aria-pressed={showCatalogue} onClick={() => {
           const next = new URLSearchParams(params);
           next.delete("view");
           setParams(next);
@@ -800,8 +803,13 @@ function Studio({ session }: { session: Session }) {
           next.set("view", "orders");
           setParams(next);
         }}>Orders</button>
+        <button type="button" className="outline" aria-pressed={showCalendar} onClick={() => {
+          const next = new URLSearchParams(params);
+          next.set("view", "calendar");
+          setParams(next);
+        }}>Calendar</button>
       </nav>
-      {!showOrders && <BusinessForm />}
+      {showCatalogue && <BusinessForm />}
       {context.isPending && <p role="status">Loading your businesses</p>}
       {context.isError && (
         <button className="outline" onClick={() => void context.refetch()}>
@@ -830,8 +838,10 @@ function Studio({ session }: { session: Session }) {
       )}
       {showOrders && <h2>Orders</h2>}
       {showOrders && context.isSuccess && !selected && <p>Choose a business to view its orders.</p>}
+      {showCalendar && context.isSuccess && !selected && <p>Choose a business to view its fulfilment calendar.</p>}
       {selected && (showOrders ?
         <OrderAttentionList key={selected.id} business={selected.id} user={session.user.id} role="seller" /> :
+        showCalendar ? <SellerCalendar key={selected.id} business={selected.id} businessName={selected.name} user={session.user.id} /> :
         <BusinessCatalogue
           key={selected.id}
           business={selected}

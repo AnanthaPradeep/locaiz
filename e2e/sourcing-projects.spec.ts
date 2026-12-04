@@ -298,6 +298,19 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     await makerBatch.getByLabel("Destination").fill("Chennai");
     await makerBatch.getByRole("button", { name: "Send batch for approval" }).click();
     await expect(makerBatch.getByRole("button", { name: "Send revised handoff for approval" })).toBeVisible();
+    const date = new Date();
+    const weekOffset = (date.getUTCDay() + 6) % 7 + 3 >= 7 ? 1 : 0;
+    const calendarUrl = "/#/business/studio?view=calendar&business=30000000-0000-4000-8000-000000000010&weekOffset=" + weekOffset;
+    await seller.goto(calendarUrl);
+    const calendar = seller.getByRole("region", { name: "Fulfilment calendar" });
+    const commitment = calendar.getByRole("article").filter({ hasText: "Handmade basket sourcing" }).filter({ hasText: "Batch 1" });
+    await expect(commitment).toContainText("Awaiting buyer approval");
+    await expect(commitment.getByRole("link", { name: /^Dispatch batch/ })).toHaveCount(0);
+    await calendar.getByRole("button", { name: "Overdue", exact: true }).click();
+    await expect(calendar.getByText("Loading fulfilment commitments")).toHaveCount(0);
+    await expect(commitment).toHaveCount(0);
+    await calendar.getByRole("button", { name: "This Week", exact: true }).click();
+    await expect(commitment).toContainText("Awaiting buyer approval");
     await page.reload();
     const buyerDelivery = page.getByRole("region", { name: "Batch delivery" });
     await buyerDelivery.getByRole("button", { name: "Review handoff", exact: true }).click();
@@ -315,7 +328,20 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     await seller.getByLabel("Active business").selectOption("30000000-0000-4000-8000-000000000010");
     await expect(sellerRow).toHaveCount(1);
     await sellerOrders.screenshot({ path: testInfo.outputPath("project-decision-attention-maker.png") });
-    await sellerRow.getByRole("link", { name: "Dispatch batch · Batch 1" }).click();
+    await expect(sellerRow.getByRole("link", { name: "Dispatch batch · Batch 1" })).toBeVisible();
+    await seller.goto(calendarUrl);
+    await expect(commitment).toContainText("Approved — ready to dispatch");
+    await seller.getByLabel("Active business").selectOption("30000000-0000-4000-8000-000000000020");
+    await expect(calendar.getByText("Regional Browser Maker", { exact: false })).toBeVisible();
+    await expect(commitment).toHaveCount(0);
+    await seller.getByLabel("Active business").selectOption("30000000-0000-4000-8000-000000000010");
+    await expect(commitment).toContainText("Approved — ready to dispatch");
+    for (const width of [390, 1440]) {
+      await seller.setViewportSize({ width, height: 900 });
+      await expect.poll(() => seller.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await commitment.screenshot({ path: testInfo.outputPath("project-decision-calendar-" + width + ".png"), style: ".mobile-nav{visibility:hidden}" });
+    }
+    await commitment.getByRole("link", { name: /^Dispatch batch for/ }).press("Enter");
     await expect(makerBatch.locator('form[id$="-handoff"]')).toBeFocused();
     await makerDelivery.screenshot({ path: testInfo.outputPath("project-decision-batch-maker.png"), style: ".mobile-nav{visibility:hidden}" });
     await makerBatch.getByLabel("Carrier").fill("CI test carrier");
@@ -323,6 +349,9 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     await makerBatch.getByLabel("Estimated delivery").fill(batchDate);
     await makerBatch.getByRole("button", { name: "Dispatch batch" }).click();
     await expect(makerBatch).toContainText("CI-BATCH-01");
+    await seller.goto(calendarUrl);
+    await expect(commitment).toContainText("Dispatched");
+    await expect(commitment.getByRole("link", { name: /^Dispatch batch/ })).toHaveCount(0);
     await page.goto("/#/account/buying-journey?view=orders");
     const buyerOrders = page.getByRole("region", { name: "Order attention" });
     await buyerOrders.getByLabel("Filter orders").selectOption("action");

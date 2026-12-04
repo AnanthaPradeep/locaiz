@@ -1308,6 +1308,32 @@ progress {
   max-width: 100%;
 }
 
+.fulfilment-calendar .actions { flex-wrap: wrap; }
+.calendar-entries {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0.75rem;
+}
+.calendar-entry {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.calendar-entry header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.calendar-entry :is(p, h4) { margin: 0; }
+.calendar-entry > a { justify-self: start; }
+@media (max-width: 650px) {
+  .calendar-entries { grid-template-columns: minmax(0, 1fr); }
+}
+
 .order-action-target, #content {
   scroll-margin-top: 1rem;
 }
