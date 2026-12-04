@@ -1,6 +1,6 @@
 do $$
 declare
-  buyer uuid := (select id from auth.users where email = 'buyer-b@stock.example.com');
+  buyer uuid := (select id from auth.users where email = 'buyer-attention@stock.example.com');
   seller uuid := (select id from auth.users where email = 'seller-b@stock.example.com');
   business uuid := '30000000-0000-4000-8000-000000000010';
   rfq uuid;
