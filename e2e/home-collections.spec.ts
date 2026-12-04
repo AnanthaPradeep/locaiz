@@ -9,7 +9,8 @@ test("Home collections keep a single row and page to the last filled view", asyn
   const previous = collection.getByRole("button", { name: "Previous Trending finds" });
   const visible = track.locator(":scope > li:not([inert])");
   await expect(visible).toHaveCount(3);
-  await expect(track).toHaveCSS("scrollbar-width", "auto");
+  const scrollbar = collection.getByRole("slider", { name: "Scroll Trending finds" });
+  await expect(scrollbar).toBeVisible();
   await expect(previous.locator("svg")).toBeVisible();
   await expect(next.locator("svg")).toBeVisible();
   await expect(previous).toHaveAttribute("aria-disabled", "true");
@@ -19,6 +20,7 @@ test("Home collections keep a single row and page to the last filled view", asyn
   await next.press("Enter");
   await expect(next).toBeFocused();
   await expect(next).toHaveAttribute("aria-disabled", "true");
+  await expect(scrollbar).toHaveValue("1");
   await expect(collection.getByRole("status").filter({ hasText: "2–4 of 4" })).toBeVisible();
   await expect(visible.getByRole("link", { name: "Handmade Stoneware Cups" })).toBeVisible();
   expect(await track.locator(":scope > li").evaluateAll((tiles) =>
@@ -28,11 +30,17 @@ test("Home collections keep a single row and page to the last filled view", asyn
   await expect(collection.getByRole("status").filter({ hasText: "2–4 of 4" })).toBeVisible();
   await previous.click();
   await expect(previous).toHaveAttribute("aria-disabled", "true");
+  const scrollbarBounds = (await scrollbar.boundingBox())!;
+  await scrollbar.click({ position: { x: scrollbarBounds.width - 6, y: scrollbarBounds.height / 2 } });
+  await expect(collection.getByRole("status").filter({ hasText: "2–4 of 4" })).toBeVisible();
+  await scrollbar.press("Home");
+  await expect(previous).toHaveAttribute("aria-disabled", "true");
 
   for (const [width, count] of [[320, 1], [390, 2], [650, 2], [651, 3], [768, 3], [930, 3], [950, 3], [951, 4], [1440, 4]]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(visible).toHaveCount(count);
     await expect(next).toHaveCount(count < 4 ? 1 : 0);
+    await expect(scrollbar).toHaveCount(count < 4 ? 1 : 0);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 
