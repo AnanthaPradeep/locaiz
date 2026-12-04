@@ -19,6 +19,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { asset, findListings, products } from "./catalog";
 import { modules } from "./shell";
 import { ListingCard } from "./listing-card";
+import { HomeCollection } from "./home-collection";
 import { useDemo } from "./store";
 
 const categories = [
@@ -32,6 +33,8 @@ export function Home() {
   const {t,language}=useLocale();
   const { city } = useDemo();
   const reducedMotion = useReducedMotion();
+  const nearby = findListings("", "nearby", "", city);
+  const atlas = findListings("", "global");
   return (
     <main className="wrap home">
       <section className="hero">
@@ -96,11 +99,9 @@ export function Home() {
             {t("View all products")} <ArrowUpRight size={17} />
           </Link>
         </div>
-        <div className="product-grid">
-          {products.filter((item) => ["studio-headphones", "stoneware-cups", "globe-lamp", "everyday-tote"].includes(item.id)).map((item) => (
-            <ListingCard key={item.id} item={item} />
-          ))}
-        </div>
+        <HomeCollection label={t("Trending finds")} layout="products"
+          items={products.filter((item) => ["studio-headphones", "stoneware-cups", "globe-lamp", "everyday-tote"].includes(item.id))
+            .map((item) => ({ id: item.id, content: <ListingCard item={item} /> }))} />
       </section>
       <RegionalCraftSection />
       <section className="home-section">
@@ -122,7 +123,7 @@ export function Home() {
           <MapPin />
           <span className="eyebrow">NEARBY · SAMPLE SHOPS</span>
           <h2>Local to {city}</h2>
-          {findListings("", "nearby", "", city).map((item) => (
+          {nearby.slice(0, 3).map((item) => (
             <Link
               className="row-link"
               key={item.id}
@@ -132,13 +133,14 @@ export function Home() {
               <ArrowUpRight size={16} />
             </Link>
           ))}
+          {nearby.length > 3 && <Link className="text-link" to="/nearby">View all nearby shops</Link>}
         </div>
         <div className="feature inverse">
           <Globe2 />
           <span className="eyebrow">GLOBAL MARKET ATLAS</span>
           <h2>Where the world sources</h2>
           {["tiruppur", "yiwu", "istanbul"].map((id) => {
-            const item = findListings("", "global").find(
+            const item = atlas.find(
               (entry) => entry.id === id,
             )!;
             return (
@@ -148,6 +150,7 @@ export function Home() {
               </Link>
             );
           })}
+          {atlas.length > 3 && <Link className="text-link" to="/global">View all sourcing cities</Link>}
         </div>
       </section>
       <section className="home-section">
@@ -160,11 +163,9 @@ export function Home() {
             Browse the Atlas <ArrowUpRight size={17} />
           </Link>
         </div>
-        <div className="split">
-          {findListings("", "global")
-            .filter((item) => item.manufacturer)
-            .map((item) => (
-              <div className="feature" key={item.id}>
+        <HomeCollection label="featured manufacturers" layout="manufacturers"
+          items={atlas.filter((item) => item.manufacturer).map((item) => ({
+            id: item.id, content: <div className="feature">
                 <p>
                   {item.city} · {item.category}
                 </p>
@@ -172,9 +173,8 @@ export function Home() {
                 <Link className="text-link" to={`/listing/global/${item.id}`}>
                   View demo manufacturer <ArrowUpRight size={16} />
                 </Link>
-              </div>
-            ))}
-        </div>
+              </div>,
+          }))} />
       </section>
       <section className="home-section split">
         <div className="feature">
