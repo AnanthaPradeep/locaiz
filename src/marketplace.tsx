@@ -1,6 +1,7 @@
 import { useLocale } from "./i18n";
 import { FulfilmentDetails } from "./fulfilment-details";
 import { marketClient } from "./market-foundation";
+import { useMarketSession } from "./market-account";
 import { ConnectedResults, PublishedProduct } from "./market-public";
 import { FindBuyingOptions, PdpBuyingOptions } from "./find-it";
 import { parseIntent } from "./buyer-intent";
@@ -465,6 +466,9 @@ export default function Marketplace() {
 
 function ListingDetail({ item }: { item: Listing }) {
   const demo = useDemo();
+  const session = useMarketSession();
+  const viewer = session?.user.id;
+  const viewerReady = !marketClient || session !== undefined;
   const [params] = useSearchParams();
   const intent = parseIntent(params);
   const [quantity, setQuantity] = useState(intent.item === item.id ? intent.quantity ?? 1 : 1);
@@ -492,8 +496,8 @@ function ListingDetail({ item }: { item: Listing }) {
   const groupUnits = groupSeed + membership;
   const expired = Date.now() >= demo.groupDeadline;
   useEffect(() => {
-    if (item.section === "shop") demo.visit(item.id);
-  }, [item.id, item.section, demo.visit]);
+    if (item.section === "shop" && viewerReady) demo.visit(item.id, viewer);
+  }, [item.id, item.section, demo.visit, viewer, viewerReady]);
   function book(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);

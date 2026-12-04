@@ -3,7 +3,8 @@ import type { BuyerIntent } from "./buyer-intent";
 import type { QuoteContext } from "./quote-evaluation";
 import { compareMatches, evaluate, type Criteria, type MatchAlert, type SavedSearch } from "./saved-search";
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { normalizeRecent } from "./recent-history";
 import type { SourcingRequest } from "./sourcing/catalog";
 import { emptyShortlist, type MakerShortlist } from "./saved-makers";
 import { upsertProject, type SourcingProject } from "./sourcing-projects";
@@ -58,6 +59,7 @@ type DemoState = Record<Collection, Activity[]> & {
   cart: Record<string, number>;
   liked: string[];
   recent: string[];
+  recentByAccount: Record<string, string[]>;
   groups: Record<string, number>;
   groupDeadline: number;
   theme: "light" | "dark";
@@ -68,7 +70,8 @@ type DemoState = Record<Collection, Activity[]> & {
   clearCart: () => void;
   checkout: (detail: string) => void;
   toggleLike: (id: string) => void;
-  visit: (id: string) => void;
+  visit: (id: string, account?: string) => void;
+  clearRecent: (account?: string) => void;
   join: (id: string, quantity: number) => void;
   setPreference: (
     patch: Partial<Pick<DemoState, "theme" | "city" | "profile" | "business">>,
@@ -160,6 +163,7 @@ export const useDemo = create<DemoState>()(
       cart: {},
       liked: [],
       recent: [],
+      recentByAccount: {},
       groups: {},
       groupDeadline: Date.now() + 7 * 86400000,
       theme: typeof document !== "undefined" && document.documentElement.dataset.theme === "dark" ? "dark" : "light",
@@ -203,13 +207,15 @@ export const useDemo = create<DemoState>()(
             ? state.liked.filter((item) => item !== id)
             : [...state.liked, id],
         })),
-      visit: (id) =>
-        set((state) => ({
-          recent: [id, ...state.recent.filter((item) => item !== id)].slice(
-            0,
-            8,
-          ),
-        })),
+      visit: (id, account) => set((state) => {
+        const current = account ? state.recentByAccount[account] : state.recent;
+        if (current?.[0] === id) return state;
+        const recent = normalizeRecent([id, ...(current ?? [])]);
+        return account ? { recentByAccount: { ...state.recentByAccount, [account]: recent } } : { recent };
+      }),
+      clearRecent: (account) => set((state) => account
+        ? { recentByAccount: { ...state.recentByAccount, [account]: [] } }
+        : { recent: [] }),
       join: (id, quantity) =>
         set((state) => ({ groups: { ...state.groups, [id]: quantity } })),
       setPreference: (patch) => {
@@ -240,11 +246,26 @@ export const useDemo = create<DemoState>()(
     }),
     {
       name: themeStorageKey,
+      storage: createJSONStorage(() => ({
+        getItem: (key) => {
+          try { return localStorage.getItem(key); } catch { return null; }
+        },
+        setItem: (key, value) => {
+          try { localStorage.setItem(key, value); } catch { /* In-memory state still works. */ }
+        },
+        removeItem: (key) => {
+          try { localStorage.removeItem(key); } catch { /* In-memory state still works. */ }
+        },
+      })),
       merge: (persisted, current) => {
         const saved = persisted as Partial<DemoState> | undefined;
         const theme = saved?.theme === "dark" ? "dark" : "light";
         applyTheme(theme);
-        return { ...current, ...saved, theme };
+        const profiles = saved?.recentByAccount;
+        const recentByAccount = profiles && typeof profiles === "object" && !Array.isArray(profiles)
+          ? Object.fromEntries(Object.entries(profiles).map(([id, recent]) => [id, normalizeRecent(recent)]))
+          : {};
+        return { ...current, ...saved, theme, recent: normalizeRecent(saved?.recent), recentByAccount };
       },
     },
   ),

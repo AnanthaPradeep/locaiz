@@ -1,5 +1,9 @@
 # Implementation status
 
+## Recently viewed products
+
+Home presents up to eight locally viewed Shop products and a Clear history action. See [Recently viewed products](RECENTLY-VIEWED-PRODUCTS.md).
+
 ## Orders that need attention
 
 Buyer and maker Orders views consolidate eligible tasks into one row per order. The connected views use existing order and batch data. See [order attention](ORDERS-THAT-NEED-ATTENTION.md).

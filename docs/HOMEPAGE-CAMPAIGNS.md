@@ -17,3 +17,7 @@ All four originals use built-in ImageGen. The desktop artisan still life has wov
 ## Coverage
 
 Unit tests cover order, disabled entries, optional labels, and responsive image markup. Playwright covers placement, the three filtered CTA routes, image loading, keyboard focus, dark theme, and layout at 360, 390, 768, 1024 and 1440 pixels.
+
+## Returning to products
+
+The [Recently viewed products](RECENTLY-VIEWED-PRODUCTS.md) carousel sits below Trending Finds and uses browser-local history.
