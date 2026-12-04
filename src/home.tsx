@@ -20,6 +20,7 @@ import { asset, findListings, products } from "./catalog";
 import { modules } from "./shell";
 import { ListingCard } from "./listing-card";
 import { HomeCollection } from "./home-collection";
+import { RecentlyViewed } from "./recently-viewed";
 import { useDemo } from "./store";
 
 const categories = [
@@ -93,7 +94,7 @@ export function Home() {
         <div className="section-heading">
           <div>
             <span className="eyebrow">THE LOCAIZ EDIT</span>
-            <h2>{t("Trending finds")}</h2>
+            <h2 id="trending-finds-title" tabIndex={-1}>{t("Trending finds")}</h2>
           </div>
           <Link className="text-link" to="/shop">
             {t("View all products")} <ArrowUpRight size={17} />
@@ -103,6 +104,7 @@ export function Home() {
           items={products.filter((item) => ["studio-headphones", "stoneware-cups", "globe-lamp", "everyday-tote"].includes(item.id))
             .map((item) => ({ id: item.id, content: <ListingCard item={item} /> }))} />
       </section>
+      <RecentlyViewed />
       <RegionalCraftSection />
       <section className="home-section">
         <div className="section-heading">
