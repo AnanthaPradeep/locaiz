@@ -1,5 +1,7 @@
 # Orders that need attention
 
+For date-based seller planning, see the [Seller fulfilment calendar](SELLER-FULFILMENT-CALENDAR.md).
+
 Buyers open **My Buying Journey → Orders**. Makers open **Seller Studio → Orders** and choose an active business. The activity timeline remains a record of past events. The Orders view shows current state and actions.
 
 The view loads 20 orders at a time through one participant-scoped Data API request. Buyer requests include the current buyer ID, and maker requests include the selected authorised business. Existing row-level policies apply. The projection uses the latest recorded production revision and amendment, open changes, batch events, and legacy handoff and replacement records. Filters and counts apply to the current page. A filter can be empty even when a later page contains matches.

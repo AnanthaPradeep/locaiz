@@ -1,5 +1,7 @@
 # Batch readiness and partial delivery
 
+The [Seller fulfilment calendar](SELLER-FULFILMENT-CALENDAR.md) shows scheduled batches and their current handoff status.
+
 See [Orders that need attention](ORDERS-THAT-NEED-ATTENTION.md) to find batches awaiting buyer or maker action.
 
 See [Order detail and delivery status](ORDER-DETAIL-UX-REDESIGN.md) for the receipt summary, batch statuses, next actions and responsive checks.

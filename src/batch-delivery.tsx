@@ -10,6 +10,7 @@ type Command = "pack" | "proposal" | "approve" | "decline" | "handoff" | "receip
 
 type BatchEvent = {
   id: string;
+  reference_id?: string | null;
   sequence: number;
   kind: Exclude<Command, "pack">;
   created_at: string;
@@ -29,7 +30,7 @@ export type DeliveryBatch = {
   journey_batch_events: BatchEvent[];
 };
 
-export const batchSelection = "id,batch_number,first_unit,last_unit,specification,specification_version,ready_date,packed_at,note,journey_batch_events(id,sequence,kind,created_at,details)";
+export const batchSelection = "id,batch_number,first_unit,last_unit,specification,specification_version,ready_date,packed_at,note,journey_batch_events(id,reference_id,sequence,kind,created_at,details)";
 
 export function useDeliveryBatches(user: string, order?: string) {
   return useQuery({
