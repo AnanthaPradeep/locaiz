@@ -37,6 +37,8 @@ test("recent products track PDPs, survive a new context and clear independently"
     await expect(cards(other)).toHaveText(["Studio Wireless Headphones", "Handmade Stoneware Cups"]);
     await cards(other).last().click();
     await expect(other).toHaveURL(/stoneware-cups$/);
+    await expect.poll(() => other.evaluate(() =>
+      JSON.parse(localStorage.getItem("locaiz-demo-v1") ?? "{}").state?.recent?.[0])).toBe("stoneware-cups");
     await other.goto("/#/");
     await expect(cards(other).first()).toHaveText("Handmade Stoneware Cups");
     await section(other).getByRole("button", { name: "Clear history" }).press("Enter");
@@ -100,4 +102,44 @@ test("legacy stored history filters unknown products and tolerates malformed val
   await page.reload();
   await expect(section(page)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Trending finds" })).toBeVisible();
+});
+
+test("@market recent history is isolated when accounts switch on one browser", async ({ page }) => {
+  const password = process.env.LOCAIZ_PILOT_PASSWORD;
+  test.skip(process.env.VITE_MARKETPLACE_FOUNDATION !== "1" || !password, "Requires connected test accounts");
+
+  async function signIn(account: string) {
+    await page.goto("/#/account/sign-in");
+    await page.getByLabel("Email", { exact: true }).fill(account + "@stock.example.com");
+    await page.getByLabel("Password", { exact: true }).fill(password!);
+    await page.locator("main form").getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  }
+  async function signOut() {
+    await page.goto("/#/account/sign-in");
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+  }
+
+  await signIn("buyer-a");
+  await page.goto("/#/listing/shop/stoneware-cups");
+  await expect.poll(() => page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("locaiz-demo-v1") ?? "{}").state;
+    return Object.values(state?.recentByAccount ?? {});
+  })).toEqual([["stoneware-cups"]]);
+  await page.goto("/#/");
+  await expect(cards(page)).toHaveText(["Handmade Stoneware Cups"]);
+  await signOut();
+  await signIn("buyer-b");
+  await page.goto("/#/listing/shop/globe-lamp");
+  await expect.poll(() => page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("locaiz-demo-v1") ?? "{}").state;
+    return Object.values(state?.recentByAccount ?? {});
+  })).toEqual([["stoneware-cups"], ["globe-lamp"]]);
+  await page.goto("/#/");
+  await expect(cards(page)).toHaveText(["Walnut Globe Table Lamp"]);
+  await signOut();
+  await signIn("buyer-a");
+  await page.goto("/#/");
+  await expect(cards(page)).toHaveText(["Handmade Stoneware Cups"]);
 });
