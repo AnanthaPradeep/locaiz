@@ -461,6 +461,8 @@ h3 {
   gap: 15px;
 }
 .listing-card {
+  display: flex;
+  flex-direction: column;
   position: relative;
   isolation: isolate;
   background: var(--paper);
@@ -469,6 +471,7 @@ h3 {
 }
 .card-media {
   display: grid;
+  flex: none;
   place-items: center;
   aspect-ratio: 1.33;
   overflow: hidden;
@@ -496,7 +499,10 @@ h3 {
   align-self: stretch;
 }
 .product-list .card-copy {
-  padding-right: 48px;
+  align-self: stretch;
+}
+.product-list .save {
+  right: calc(68% + 10px);
 }
 .save {
   background: var(--paper);
@@ -509,6 +515,11 @@ h3 {
   place-items: center;
 }
 .card-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 14px;
 }
 .card-product-link::after {
@@ -534,8 +545,26 @@ h3 {
   position: relative;
   min-height: 44px;
 }
+.card-shopping-footer {
+  margin-top: auto;
+  padding-top: 10px;
+}
+.card-shopping-footer .card-shopping {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  margin-top: 0;
+}
+.card-shopping-footer .card-control {
+  min-width: 0;
+  padding-inline: 8px;
+}
 .card-copy .card-feedback {
-  margin: 6px 0 0;
+  margin: 0 0 6px;
+}
+@media (min-width: 651px) and (max-width: 950px) {
+  .product-grid:not(.product-list) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .card-copy .card-feedback:empty {
   margin: 0;

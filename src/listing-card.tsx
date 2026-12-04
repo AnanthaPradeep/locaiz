@@ -130,7 +130,10 @@ function CardShoppingActions({
     return success;
   };
   return (
-    <>
+    <div className="card-shopping-footer">
+      <p className="card-feedback" role="status">
+        {message}
+      </p>
       <div className="card-shopping">
         {variants.filter((variant) => variant.stock > 0).length > 1 ? (
           <ShoppingDialog
@@ -163,10 +166,7 @@ function CardShoppingActions({
           />
         )}
       </div>
-      <p className="card-feedback" role="status">
-        {message}
-      </p>
-    </>
+    </div>
   );
 }
 

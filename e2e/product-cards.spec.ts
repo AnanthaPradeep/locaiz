@@ -1,5 +1,38 @@
 import { expect, test } from "@playwright/test";
 
+test("shopping buttons stay aligned across responsive product rows", async ({ page }) => {
+  await page.goto("/#/");
+  const trending = page.locator(".home-section").filter({ has: page.getByRole("heading", { name: "Trending finds" }) });
+  const lamp = trending.locator(".listing-card").filter({ hasText: "Walnut Globe Table Lamp" });
+  await lamp.getByRole("button", { name: "Add to Cart" }).click();
+  await expect(lamp.getByRole("status")).toContainText("Added Walnut Globe Table Lamp");
+  await page.getByRole("button", { name: "Switch to dark theme" }).click();
+
+  for (const route of ["/#/", "/#/shop", "/#/shop?view=list"]) {
+    if (route !== "/#/") await page.goto(route);
+    if (route === "/#/shop") await page.getByRole("button", { name: "Switch to light theme" }).click();
+    const grid = route === "/#/" ? trending.locator(".product-grid") : page.locator(".catalogue-results .product-grid");
+    await expect(grid.locator(".card-shopping-footer").first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => grid.evaluate((element) => {
+        const rows = new Map<number, number[][]>();
+        for (const card of element.querySelectorAll(".listing-card")) {
+          const { top, left, right, bottom } = card.getBoundingClientRect();
+          const buttons = [...card.querySelectorAll(".card-shopping-footer button")].map((button) => button.getBoundingClientRect());
+          if (!buttons.length) continue;
+          if (buttons.some((box) => box.left < left || box.right > right || box.bottom > bottom || box.height < 44)) return false;
+          const row = Math.round(top);
+          rows.set(row, [...(rows.get(row) ?? []), buttons.map((box) => Math.round(box.bottom))]);
+        }
+        return rows.size > 0 && [...rows.values()].every((row) =>
+          row.every((buttons) => buttons.every((bottom, index) => bottom === row[0][index])));
+      }), { message: `action alignment on ${route} at ${width}px` }).toBe(true);
+    }
+  }
+});
+
 const shop = "/#/shop?category=Electronics";
 const product = "Studio Wireless Headphones";
 const detail = /#\/listing\/shop\/studio-headphones$/;
