@@ -25,3 +25,7 @@ See [Sourcing brief revisions](SOURCING-BRIEF-REVISIONS.md) for version history,
 ## Post-confirmation order changes
 
 See [Post-confirmation order changes](POST-CONFIRMATION-CHANGES.md) for the buyer request, maker proposal, acceptance and production allocation workflow.
+
+## Orders that need attention
+
+See [the buyer and maker Orders views](ORDERS-THAT-NEED-ATTENTION.md) for role-specific tasks and direct links to original forms.

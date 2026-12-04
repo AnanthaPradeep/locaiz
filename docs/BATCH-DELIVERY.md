@@ -1,5 +1,7 @@
 # Batch readiness and partial delivery
 
+See [Orders that need attention](ORDERS-THAT-NEED-ATTENTION.md) to find batches awaiting buyer or maker action.
+
 See [Order detail and delivery status](ORDER-DETAIL-UX-REDESIGN.md) for the receipt summary, batch statuses, next actions and responsive checks.
 
 In a connected order, the maker records cumulative production progress, then opens **Prepare Delivery Batch** under **Batch delivery**. Select a completed range from one current specification allocation and confirm that it has been packed. The first packed batch locks the order terms. Complete any pending amendment before packing.

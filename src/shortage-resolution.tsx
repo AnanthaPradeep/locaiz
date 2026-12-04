@@ -37,7 +37,7 @@ function ReplacementActions({ thread, side, outstanding, current, method }: {
   return (
     <>
       {side === "seller" && !current && (
-        <details>
+        <details id="legacy-replacement" tabIndex={-1} className="order-action-target">
           <summary>Propose replacement</summary>
           <form className="journey-form" onSubmit={(event) => act("propose", event)}>
             <div className="journey-fields">
@@ -64,7 +64,7 @@ function ReplacementActions({ thread, side, outstanding, current, method }: {
         </details>
       )}
       {side === "buyer" && current && !current.accepted_at && (
-        <div className="actions">
+        <div id="legacy-replacement" tabIndex={-1} className="actions order-action-target">
           <button className="button" disabled={mutation.pending} onClick={() => act("accept")}>Accept replacement</button>
           <button className="outline" type="button" onClick={() => document.getElementById("journey-message-body")?.focus()}>
             Ask about replacement
@@ -72,7 +72,7 @@ function ReplacementActions({ thread, side, outstanding, current, method }: {
         </div>
       )}
       {side === "buyer" && current?.accepted_at && (
-        <form className="journey-form" onSubmit={(event) => act("receive", event)}>
+        <form id="legacy-replacement" tabIndex={-1} className="journey-form order-action-target" onSubmit={(event) => act("receive", event)}>
           <label>Replacement quantity received
             <input name="quantity" type="number" required min={0} max={current.quantity} step={1} />
           </label>

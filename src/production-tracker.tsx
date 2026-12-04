@@ -52,7 +52,7 @@ function ProductionForm({ thread, quantity, original, current, orderVersion }: {
   }
 
   return (
-    <details open={current ? true : undefined}>
+    <details id="order-production-update" tabIndex={-1} className="order-action-target" open={current ? true : undefined}>
       <summary>{current ? "Update production" : "Start production tracking"}</summary>
       <form className="journey-form" onSubmit={submit}>
         <div className="journey-fields">

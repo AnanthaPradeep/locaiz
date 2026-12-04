@@ -1,5 +1,9 @@
 # Implementation status
 
+## Orders that need attention
+
+Buyer and maker Orders views consolidate eligible tasks into one row per order. The connected views use existing order and batch data. See [order attention](ORDERS-THAT-NEED-ATTENTION.md).
+
 ## Order detail redesign
 
 The connected order panel leads with order identity, receipt progress, and the next buyer or maker action. Existing delivery actions and project links are retained. See [order detail UX](ORDER-DETAIL-UX-REDESIGN.md).

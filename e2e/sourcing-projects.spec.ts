@@ -304,8 +304,18 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     await expect(page.locator('[id$="-approval"]:focus')).toBeVisible();
     await buyerDelivery.getByRole("button", { name: "Approve batch handoff" }).click();
     await expect(buyerDelivery.getByRole("button", { name: "Approve batch handoff" })).toHaveCount(0);
-    await seller.reload();
-    await makerDelivery.getByRole("region", { name: "Next action" }).getByRole("button", { name: "Dispatch batch" }).click();
+    await seller.goto("/#/business/studio?view=orders&business=30000000-0000-4000-8000-000000000010");
+    const sellerOrders = seller.getByRole("region", { name: "Order attention" });
+    await sellerOrders.getByLabel("Filter orders").selectOption("action");
+    const sellerRow = sellerOrders.getByRole("article").filter({ hasText: "Handmade basket sourcing" });
+    await expect(sellerRow).toHaveCount(1);
+    await seller.getByLabel("Active business").selectOption("30000000-0000-4000-8000-000000000020");
+    await expect(sellerOrders.getByText(/orders on this page/)).toBeVisible();
+    await expect(sellerRow).toHaveCount(0);
+    await seller.getByLabel("Active business").selectOption("30000000-0000-4000-8000-000000000010");
+    await expect(sellerRow).toHaveCount(1);
+    await sellerOrders.screenshot({ path: testInfo.outputPath("project-decision-attention-maker.png") });
+    await sellerRow.getByRole("link", { name: "Dispatch batch · Batch 1" }).click();
     await expect(makerBatch.locator('form[id$="-handoff"]')).toBeFocused();
     await makerDelivery.screenshot({ path: testInfo.outputPath("project-decision-batch-maker.png"), style: ".mobile-nav{visibility:hidden}" });
     await makerBatch.getByLabel("Carrier").fill("CI test carrier");
@@ -313,7 +323,17 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     await makerBatch.getByLabel("Estimated delivery").fill(batchDate);
     await makerBatch.getByRole("button", { name: "Dispatch batch" }).click();
     await expect(makerBatch).toContainText("CI-BATCH-01");
-    await page.reload();
+    await page.goto("/#/account/buying-journey?view=orders");
+    const buyerOrders = page.getByRole("region", { name: "Order attention" });
+    await buyerOrders.getByLabel("Filter orders").selectOption("action");
+    const buyerRow = buyerOrders.getByRole("article").filter({ hasText: "Handmade basket sourcing" });
+    await expect(buyerRow).toHaveCount(1);
+    await page.setViewportSize({ width: 390, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await buyerOrders.screenshot({ path: testInfo.outputPath("project-decision-attention-buyer.png"), style: ".mobile-nav{visibility:hidden}" });
+    await buyerRow.getByRole("link", { name: "Confirm receipt · Batch 1" }).click();
+    const receiptUrl = page.url();
+    await expect(buyerDelivery.locator('form[id$="-receipt"]')).toBeFocused();
     await buyerDelivery.getByLabel("Quantity received").fill("58");
     await page.route("**/rest/v1/rpc/journey_batch_delivery", async (route) => {
       if (route.request().method() !== "POST" || route.request().postDataJSON().action !== "receipt") return route.continue();
@@ -326,6 +346,12 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     await expect(buyerDelivery).toContainText("58 received · 2 open shortage");
     await expect(buyerDelivery.getByRole("progressbar")).toHaveAccessibleName("58 of 100 units received, 42 outstanding");
     await expect(buyerDelivery.getByText("Awaiting production", { exact: true }).locator("..")).toContainText("40");
+    await page.goBack();
+    await expect(buyerOrders.getByLabel("Filter orders")).toHaveValue("action");
+    await expect(buyerRow.getByRole("link", { name: "Confirm receipt · Batch 1" })).toHaveCount(0);
+    await page.goto(receiptUrl);
+    await page.reload();
+    await expect(page.getByText("This action is no longer pending. The order has been updated.")).toBeVisible();
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

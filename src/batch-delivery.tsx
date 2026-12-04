@@ -68,12 +68,12 @@ export function batchStatus(batch: DeliveryBatch, method: "shipping" | "pickup")
   }
 }
 
-export function batchNextAction(batches: DeliveryBatch[], maker: boolean, method: "shipping" | "pickup") {
+export function eligibleBatchActions(batches: DeliveryBatch[], maker: boolean, method: "shipping" | "pickup") {
   const rules = maker ? [
     { matches: (state?: BatchEvent["kind"]) => state === "approve", label: method === "shipping" ? "Dispatch batch" : "Mark ready for pickup", note: "The buyer approved this handoff.", target: "handoff" },
-    { matches: (state?: BatchEvent["kind"]) => !state || state === "decline", label: "Request handoff approval", note: "Share the handoff details with the buyer.", target: "proposal" },
     { matches: (state?: BatchEvent["kind"]) => state === "receipt" || state === "replacement_receipt" || state === "unresolved",
       label: "Propose replacement", note: "Offer a replacement for the missing units.", target: "replacement" },
+    { matches: (state?: BatchEvent["kind"]) => !state || state === "decline", label: "Request handoff approval", note: "Share the handoff details with the buyer.", target: "proposal" },
   ] : [
     { matches: (state?: BatchEvent["kind"]) => state === "handoff", label: "Confirm receipt", note: "Enter the quantity you received.", target: "receipt" },
     { matches: (state?: BatchEvent["kind"]) => state === "proposal", label: "Review handoff", note: "Review the handoff details before approving.", target: "approval" },
@@ -82,10 +82,15 @@ export function batchNextAction(batches: DeliveryBatch[], maker: boolean, method
     { matches: (state?: BatchEvent["kind"]) => state === "receipt" || state === "replacement_receipt",
       label: "Review shortage", note: "Review the missing quantity for this batch.", target: "shortage" },
   ];
-  for (const rule of rules) {
-    const batch = batches.find((item) => rule.matches(latestEvent(item)?.kind) && receivedBy(item) < quantityOf(item));
-    if (batch) return { label: rule.label, note: rule.note, target: `batch-${batch.id}-${rule.target}`, batch: batch.batch_number };
-  }
+  const ordered = [...batches].sort((a, b) => a.batch_number - b.batch_number || a.id.localeCompare(b.id));
+  return rules.flatMap((rule, priority) => ordered
+    .filter((batch) => rule.matches(latestEvent(batch)?.kind) && receivedBy(batch) < quantityOf(batch))
+    .map((batch) => ({ label: rule.label, note: rule.note, target: `batch-${batch.id}-${rule.target}`,
+      batch: batch.batch_number, priority, recordedAt: latestEvent(batch)?.created_at ?? batch.packed_at })));
+}
+
+export function batchNextAction(...args: Parameters<typeof eligibleBatchActions>) {
+  return eligibleBatchActions(...args)[0];
 }
 
 export function batchProgress(batches: DeliveryBatch[], ordered: number, completed: number) {
@@ -173,7 +178,7 @@ export function BatchDelivery({ batches, thread, side, method, editable, ordered
       {next ? <OrderNextAction {...next} expand={next.target.endsWith("-proposal")}>Batch {next.batch}</OrderNextAction>
         : canPack ? <OrderNextAction target="prepare-delivery-batch" label="Prepare delivery batch" note="Completed units are available to pack." expand />
         : editable && maker && progress.awaitingProduction > 0
-          ? <OrderNextAction target="project-handoff-production" label="Update production" note="Record the latest progress on the remaining units." />
+          ? <OrderNextAction target="order-production-update" label="Update production" note="Record the latest progress on the remaining units." expand />
           : batches.length > 0 && <p>{maker && batches.some((batch) => latestEvent(batch)?.kind === "proposal")
             ? "Awaiting buyer approval." : "No action needed right now."}</p>}
       <h4>Delivery batches</h4>

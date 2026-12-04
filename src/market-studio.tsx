@@ -1,7 +1,8 @@
 import { StorefrontEditor } from "./market-storefront";
 import { useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { OrderAttentionList } from "./order-attention-list";
 import { useQuery } from "@tanstack/react-query";
 import { MarketGate, useMarketMutation } from "./market-account";
 import {
@@ -775,7 +776,9 @@ function BusinessCatalogue({
 }
 
 function Studio({ session }: { session: Session }) {
-  const [choice, setChoice] = useState("");
+  const [params, setParams] = useSearchParams();
+  const choice = params.get("business");
+  const showOrders = params.get("view") === "orders";
   const context = useQuery({
     queryKey: ["market", "context", session.user.id],
     queryFn: readMarketContext,
@@ -786,7 +789,19 @@ function Studio({ session }: { session: Session }) {
   return (
     <section className="market-stack">
       <Link to="/account/sign-in">Account settings</Link>
-      <BusinessForm />
+      <nav className="panel-nav" aria-label="Seller Studio">
+        <button type="button" className="outline" aria-pressed={!showOrders} onClick={() => {
+          const next = new URLSearchParams(params);
+          next.delete("view");
+          setParams(next);
+        }}>Catalogue</button>
+        <button type="button" className="outline" aria-pressed={showOrders} onClick={() => {
+          const next = new URLSearchParams(params);
+          next.set("view", "orders");
+          setParams(next);
+        }}>Orders</button>
+      </nav>
+      {!showOrders && <BusinessForm />}
       {context.isPending && <p role="status">Loading your businesses</p>}
       {context.isError && (
         <button className="outline" onClick={() => void context.refetch()}>
@@ -798,7 +813,12 @@ function Studio({ session }: { session: Session }) {
           Active business
           <select
             value={selected?.id}
-            onChange={(event) => setChoice(event.target.value)}
+            onChange={(event) => {
+              const next = new URLSearchParams(params);
+              next.set("business", event.target.value);
+              next.delete("orderPage");
+              setParams(next);
+            }}
           >
             {businesses.map((entry) => (
               <option key={entry.id} value={entry.id}>
@@ -808,7 +828,10 @@ function Studio({ session }: { session: Session }) {
           </select>
         </label>
       )}
-      {selected && (
+      {showOrders && <h2>Orders</h2>}
+      {showOrders && context.isSuccess && !selected && <p>Choose a business to view its orders.</p>}
+      {selected && (showOrders ?
+        <OrderAttentionList key={selected.id} business={selected.id} user={session.user.id} role="seller" /> :
         <BusinessCatalogue
           key={selected.id}
           business={selected}

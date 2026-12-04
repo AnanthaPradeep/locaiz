@@ -4,7 +4,7 @@ import { ReviewPurchase } from "./market-reviews";
 import { SupplierQuoteTable } from "./supplier-quote-table";
 import { evaluateQuote } from "./quote-evaluation";
 import { formatMinor } from "./sourcing/catalog";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   useInfiniteQuery,
   useQuery,
@@ -22,6 +22,7 @@ import { ProductionTracker, type ProductionUpdate } from "./production-tracker";
 import { OrderDelivery, type OrderHandoff } from "./order-delivery";
 import { OrderDetailHeader, OrderFulfilmentSummary, OrderNextAction } from "./order-detail";
 import { BatchDelivery, batchProgress, batchStatus, useDeliveryBatches } from "./batch-delivery";
+import { orderActions } from "./order-attention";
 import { effectiveAllocations, openChangeStatuses } from "./order-change-model";
 import { OrderChangePanel, ProductionAllocations, useOrderChanges } from "./order-change-panel";
 import { Page } from "./page";
@@ -731,6 +732,10 @@ function ThreadDetail({
   const [projectParams] = useSearchParams();
   const project = side === "buyer" ? projectParams.get("project") : null;
   const step = project ? projectParams.get("step") : null;
+  const focus = projectParams.get("focus");
+  const navigationKey = useLocation().key;
+  const focusedAction = useRef("");
+  const [staleAction, setStaleAction] = useState("");
   const mutation = useMarketMutation();
   const originalOrder = useQuery({
     queryKey: ["market", "reorder-reference", user, requirement.source_order_id],
@@ -847,6 +852,26 @@ function ThreadDetail({
     else fulfilmentStatus = batchSummary.packed < trackedQuantity ? "Partially packed" : "Packed";
   }
   const originalSpecification = String(order?.terms.requirement?.specifications ?? requirement.specifications ?? "");
+  const actionReady = details.isSuccess && batchQuery.isSuccess && orderChanges.isSuccess &&
+    !details.isFetching && !batchQuery.isFetching && !orderChanges.isFetching;
+  const focusKey = navigationKey + ":" + focus;
+  useEffect(() => {
+    if (!focus || !actionReady || !order || focusedAction.current === focusKey) return;
+    const available = focus === "project-handoff-order" || orderActions({
+      status: order.status, method: order.terms.quote.method, quantity: trackedQuantity,
+      production: production[0], changeStatuses: orderChanges.data?.requests.map(({ status }) => status) ?? [],
+      hasAmendment: amendments.length > 0, batches, handoff, replacements,
+    }, side).some((item) => item.target === focus);
+    const panel = document.getElementById("project-handoff-order");
+    const target = available ? document.getElementById(focus) : null;
+    const destination = target && panel?.contains(target) ? target : panel;
+    if (!destination) return;
+    focusedAction.current = focusKey;
+    if (destination instanceof HTMLDetailsElement) destination.open = true;
+    destination.scrollIntoView({ block: "start" });
+    destination.focus({ preventScroll: true });
+    if (destination !== target) setStaleAction(focusKey);
+  }, [focus, focusKey, actionReady, order, trackedQuantity, production, orderChanges.data, amendments, batches, handoff, replacements, side]);
   const actionable =
     latest && brief && latest.brief_revision_id === brief.id && new Date(latest.expires_at).getTime() > Date.now() && !order;
   const sample = details.data?.samples[0];
@@ -1269,6 +1294,7 @@ function ThreadDetail({
           )}
           {order && (
             <div className="journey-panel" id="project-handoff-order" tabIndex={-1}>
+              {focus && staleAction === focusKey && <p role="status">This action is no longer pending. The order has been updated.</p>}
               <OrderDetailHeader reference={order.id.slice(0, 8)}
                 title={order.terms.requirement?.title ?? requirement.title} side={side}
                 method={order.terms.quote.method} commercial={price(order.terms.totalMinor, order.terms.quote.currency)}
