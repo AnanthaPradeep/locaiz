@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 export function HomeCollection({ label, layout, items }: {
   label: string;
@@ -58,10 +59,10 @@ export function HomeCollection({ label, layout, items }: {
   return <div className={`home-collection home-collection-${layout}`}>
     {count > 0 && last > 0 && <div className="home-collection-controls">
       <button type="button" className="outline" aria-label={`Previous ${label}`} aria-controls={trackId}
-        aria-disabled={first === 0} onClick={() => move(-1)}>Previous</button>
+        aria-disabled={first === 0} onClick={() => move(-1)}><ChevronLeft size={20} aria-hidden="true" /></button>
       <span role="status">{first + 1}–{first + count} of {items.length}</span>
       <button type="button" className="outline" aria-label={`Next ${label}`} aria-controls={trackId}
-        aria-disabled={first >= last} onClick={() => move(1)}>Next</button>
+        aria-disabled={first >= last} onClick={() => move(1)}><ChevronRight size={20} aria-hidden="true" /></button>
     </div>}
     <ul ref={track} id={trackId} role="list" aria-label={label} onScroll={(event) => sync(event.currentTarget)}
       style={{ "--item-count": items.length } as CSSProperties}

@@ -9,6 +9,9 @@ test("Home collections keep a single row and page to the last filled view", asyn
   const previous = collection.getByRole("button", { name: "Previous Trending finds" });
   const visible = track.locator(":scope > li:not([inert])");
   await expect(visible).toHaveCount(3);
+  await expect(track).toHaveCSS("scrollbar-width", "auto");
+  await expect(previous.locator("svg")).toBeVisible();
+  await expect(next.locator("svg")).toBeVisible();
   await expect(previous).toHaveAttribute("aria-disabled", "true");
   await expect(track.locator(":scope > li")).toHaveCount(4);
   await expect(collection.getByRole("status").filter({ hasText: "1–3 of 4" })).toBeVisible();

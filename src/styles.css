@@ -1498,7 +1498,8 @@ fieldset.journey-fields {
   gap: var(--card-gap);
   overflow-x: auto;
   scroll-snap-type: x mandatory;
-  scrollbar-width: none;
+  scrollbar-width: auto;
+  scrollbar-color: var(--muted) var(--panel);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1519,6 +1520,10 @@ fieldset.journey-fields {
   margin-block-end: 10px;
 }
 .home-collection-controls [aria-disabled="true"] { opacity: 0.5; cursor: default; }
+.home-collection-controls button {
+  width: 44px;
+  padding-inline: 0;
+}
 @media (max-width: 950px) {
   .home-collection:is(.home-collection-products, .home-collection-crafts) > .home-collection-track {
     --cards-visible: 3;
