@@ -93,7 +93,7 @@ export function OrderDelivery({ thread, side, method, status, handoff, canHandof
         </div>
       )}
       {canHandoff && (
-        <details>
+        <details id="legacy-handoff" tabIndex={-1} className="order-action-target">
           <summary>{method === "shipping" ? "Enter shipping details" : "Enter pickup details"}</summary>
           <form className="journey-form" onSubmit={(event) => submit(event, "handoff")}>
             <div className="journey-fields">

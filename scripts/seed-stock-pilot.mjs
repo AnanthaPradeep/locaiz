@@ -27,6 +27,7 @@ const shops = [];
 for (const label of [
   "buyer-a",
   "buyer-b",
+  "buyer-attention",
   "seller-a",
   "seller-b",
   "seller-c",

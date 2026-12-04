@@ -4,6 +4,7 @@ import { searchUrl } from "./saved-search";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
+import { OrderAttentionList } from "./order-attention-list";
 import { AccountForm, useMarketSession } from "./market-account";
 import { marketClient } from "./market-foundation";
 import { Page } from "./page";
@@ -34,7 +35,7 @@ const links = [
   ["Wishlist", "/account/wishlist"],
   ["Requirements", "/account/requirements"],
   ["Messages", "/account/messages"],
-  ["Orders", "/account/orders"],
+  ["Shop orders", "/account/orders"],
   ["Stock requests", "/account/stock"],
 ] as const;
 
@@ -339,6 +340,7 @@ export default function BuyingTimeline() {
   const showDesigns = params.get("view") === "designs";
   const showMakers = params.get("view") === "makers";
   const showProjects = params.get("view") === "projects";
+  const showOrders = params.get("view") === "orders";
   const [kind, setKind] = useState("");
   const [count, setCount] = useState(20);
   const saved = useDemo((state) => state.savedSearches);
@@ -346,10 +348,19 @@ export default function BuyingTimeline() {
   const user = session?.user.id;
   const connected = useQuery({
     queryKey: ["market", "buying-timeline", user],
-    enabled: Boolean(user) && !showDesigns && !showMakers && !showProjects,
+    enabled: Boolean(user) && !showDesigns && !showMakers && !showProjects && !showOrders,
     queryFn: () => connectedEntries(user!),
     refetchInterval: 15000,
   });
+  if (showOrders) {
+    return <Page title="My Orders">
+      <Link to="/account/buying-journey">Back to My Buying Journey</Link>
+      {!marketClient && <p>Order attention uses the connected marketplace. Browse the <Link to="/shop">demo catalogue</Link>.</p>}
+      {marketClient && session === undefined && <p role="status">Loading your account</p>}
+      {marketClient && session === null && <AccountForm />}
+      {user && marketClient && <OrderAttentionList key={user} user={user} role="buyer" />}
+    </Page>;
+  }
   if (showProjects) {
     return (
       <Page title="Sourcing Projects" intro="Plan one requirement, shortlist makers and follow their replies.">
@@ -408,6 +419,7 @@ export default function BuyingTimeline() {
       intro="Find your buying activity and pick up where you left off."
     >
       <nav className="panel-nav" aria-label="Buying activity">
+        <Link to="/account/buying-journey?view=orders">Orders</Link>
         {links.map(([label, href]) => (
           <Link key={href} to={href}>
             {t(label)}
