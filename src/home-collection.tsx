@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 export function HomeCollection({ label, layout, items }: {
   label: string;
@@ -47,21 +48,20 @@ export function HomeCollection({ label, layout, items }: {
   if (!items.length) return null;
   const { count, first, visibleStart, visibleEnd } = window;
   const last = Math.max(0, items.length - count);
-  function move(direction: number) {
+  function scrollToCard(index: number) {
     const element = track.current;
     if (!element) return;
-    const { count, step, last } = measure(element);
-    const start = Math.max(0, Math.min(last, anchor.current + direction * count));
-    element.scrollLeft = start * step;
+    const geometry = measure(element);
+    element.scrollLeft = Math.max(0, Math.min(geometry.last, index)) * geometry.step;
     sync(element);
   }
   return <div className={`home-collection home-collection-${layout}`}>
     {count > 0 && last > 0 && <div className="home-collection-controls">
       <button type="button" className="outline" aria-label={`Previous ${label}`} aria-controls={trackId}
-        aria-disabled={first === 0} onClick={() => move(-1)}>Previous</button>
+        aria-disabled={first === 0} onClick={() => scrollToCard(anchor.current - count)}><ChevronLeft size={20} aria-hidden="true" /></button>
       <span role="status">{first + 1}–{first + count} of {items.length}</span>
       <button type="button" className="outline" aria-label={`Next ${label}`} aria-controls={trackId}
-        aria-disabled={first >= last} onClick={() => move(1)}>Next</button>
+        aria-disabled={first >= last} onClick={() => scrollToCard(anchor.current + count)}><ChevronRight size={20} aria-hidden="true" /></button>
     </div>}
     <ul ref={track} id={trackId} role="list" aria-label={label} onScroll={(event) => sync(event.currentTarget)}
       style={{ "--item-count": items.length } as CSSProperties}
@@ -70,5 +70,9 @@ export function HomeCollection({ label, layout, items }: {
         {content}
       </li>)}
     </ul>
+    {count > 0 && last > 0 && <input type="range" className="home-collection-scrollbar"
+      aria-label={`Scroll ${label}`} aria-controls={trackId}
+      aria-valuetext={`${first + 1}–${first + count} of ${items.length}`}
+      min={0} max={last} value={first} onChange={(event) => scrollToCard(event.currentTarget.valueAsNumber)} />}
   </div>;
 }

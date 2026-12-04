@@ -1519,6 +1519,22 @@ fieldset.journey-fields {
   margin-block-end: 10px;
 }
 .home-collection-controls [aria-disabled="true"] { opacity: 0.5; cursor: default; }
+.home-collection-controls button {
+  width: 44px;
+  padding-inline: 0;
+}
+.home-collection-scrollbar {
+  display: block;
+  width: 100%;
+  height: 28px;
+  min-height: 28px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--ink);
+  cursor: ew-resize;
+}
 @media (max-width: 950px) {
   .home-collection:is(.home-collection-products, .home-collection-crafts) > .home-collection-track {
     --cards-visible: 3;
