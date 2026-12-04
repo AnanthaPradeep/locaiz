@@ -1475,14 +1475,6 @@ fieldset.journey-fields {
 .regional-craft h3 {
   margin: 0 0 0.75rem;
 }
-.regional-craft ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr));
-  gap: 1rem;
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
 .regional-craft a {
   display: grid;
   gap: 0.4rem;
@@ -1490,6 +1482,57 @@ fieldset.journey-fields {
   min-height: 44px;
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+.home-collection {
+  min-width: 0;
+}
+.home-collection > .home-collection-track {
+  --cards-visible: 4;
+  --columns: min(var(--cards-visible), var(--item-count));
+  --card-gap: 15px;
+  display: grid;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - (var(--columns) - 1) * var(--card-gap)) / var(--columns));
+  gap: var(--card-gap);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-collection-manufacturers > .home-collection-track { --cards-visible: 2; }
+.home-collection-track > li {
+  display: grid;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.home-collection-track > li > a:focus-visible { outline-offset: -2px; }
+.home-collection-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 10px;
+}
+.home-collection-controls [aria-disabled="true"] { opacity: 0.5; cursor: default; }
+@media (max-width: 950px) {
+  .home-collection:is(.home-collection-products, .home-collection-crafts) > .home-collection-track {
+    --cards-visible: 3;
+  }
+}
+@media (max-width: 650px) {
+  .home-collection:is(.home-collection-products, .home-collection-crafts) > .home-collection-track {
+    --cards-visible: 2;
+    --card-gap: 9px;
+  }
+  .home-collection-manufacturers > .home-collection-track { --cards-visible: 1; }
+}
+@media (max-width: 359px) {
+  .home-collection.home-collection-products > .home-collection-track { --cards-visible: 1; }
 }
 
 .marketplace-campaigns {
