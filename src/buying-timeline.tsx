@@ -35,7 +35,7 @@ const links = [
   ["Wishlist", "/account/wishlist"],
   ["Requirements", "/account/requirements"],
   ["Messages", "/account/messages"],
-  ["Orders", "/account/orders"],
+  ["Shop orders", "/account/orders"],
   ["Stock requests", "/account/stock"],
 ] as const;
 

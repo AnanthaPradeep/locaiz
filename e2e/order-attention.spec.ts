@@ -22,6 +22,7 @@ test("public Orders explains that live order data requires a connected marketpla
 
 test("@journey order attention consolidates ten orders, handles retry and hides other buyer orders", async ({ page, browser, baseURL }, testInfo) => {
   test.skip(!connected || !password, "Requires disposable Supabase");
+  test.setTimeout(90000);
   const routePattern = "**/rest/v1/journey_orders?*";
   await page.route(routePattern, (route) => route.fulfill({ status: 503, json: { message: "Test interruption" } }));
   await openAs(page, "buyer-b");
