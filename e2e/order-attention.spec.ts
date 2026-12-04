@@ -24,13 +24,15 @@ test("@journey order attention consolidates ten orders, handles retry and hides 
   test.skip(!connected || !password, "Requires disposable Supabase");
   test.setTimeout(90000);
   const routePattern = /\/rest\/v1\/journey_orders(?:\?|$)/;
-  await page.route(routePattern, (route) => route.fulfill({ status: 503, json: { message: "Test interruption" } }));
   await openAs(page, "buyer-attention");
   const list = page.getByRole("region", { name: "Order attention" });
-  await expect(list.getByRole("alert")).toBeVisible({ timeout: 20000 });
+  const fixtures = list.getByRole("article").filter({ hasText: "Attention fixture" });
+  await expect(fixtures).toHaveCount(10);
+  await page.route(routePattern, (route) => route.fulfill({ status: 400, json: { message: "Test interruption" } }));
+  await page.reload();
+  await expect(list.getByRole("alert")).toBeVisible({ timeout: 30000 });
   await page.unroute(routePattern);
   await list.getByRole("button", { name: "Retry orders" }).click();
-  const fixtures = list.getByRole("article").filter({ hasText: "Attention fixture" });
   await expect(fixtures).toHaveCount(10);
   await list.getByLabel("Filter orders").selectOption("action");
   await expect(fixtures).toHaveCount(2);
@@ -40,10 +42,12 @@ test("@journey order attention consolidates ten orders, handles retry and hides 
   const privateAction = await first.getByRole("link", { name: "Confirm receipt · Batch 1" }).getAttribute("href");
   await first.getByText("View all actions · +1 more").click();
   await expect(first.getByRole("link", { name: "Review handoff · Batch 2" })).toBeVisible();
-  for (const width of [390, 1440]) {
+  for (const width of [320, 360, 390, 430, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await list.screenshot({ path: testInfo.outputPath("project-decision-attention-" + width + ".png"), style: ".mobile-nav{visibility:hidden}" });
+    if ([390, 1440].includes(width)) {
+      await list.screenshot({ path: testInfo.outputPath("project-decision-attention-" + width + ".png"), style: ".mobile-nav{visibility:hidden}" });
+    }
   }
   await list.getByLabel("Filter orders").selectOption("waiting");
   await expect(fixtures).toHaveCount(7);

@@ -224,7 +224,11 @@ test("@journey a buyer and supplier exchange private files, revise a quote, and 
     await shipping.getByRole("button", { name: "Confirm dispatch" }).click();
     await expect(s.locator("#project-handoff-order > header .order-status")).toHaveText("Dispatched");
     await expect(s.getByRole("button", { name: "Mark completed" })).toHaveCount(0);
-    await b.reload();
+    await b.goto("/#/account/buying-journey?view=orders&attention=action");
+    const legacyOrder = b.getByRole("region", { name: "Order attention" })
+      .getByRole("article").filter({ hasText: "Browser QA quotation" });
+    await legacyOrder.getByRole("link", { name: "Confirm receipt", exact: true }).press("Enter");
+    await expect(b.locator("#legacy-receipt")).toBeFocused();
     const receipt = b.getByRole("region", { name: "Delivery and receipt" });
     await expect(receipt).toContainText("QA-ORDER-012");
     await receipt.getByLabel("Received quantity").fill("12");
