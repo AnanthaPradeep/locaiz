@@ -866,8 +866,16 @@ function ListingDetail({ item }: { item: Listing }) {
       {[["pdp-description","Description"],["pdp-specifications","Specifications"]].map(([id,label])=>
         <button type="button" className="outline" key={id} onClick={()=>{
           const section=document.getElementById(id);
-          section?.focus({preventScroll:true});
-          section?.scrollIntoView({block:"nearest"});
+          if (!section) return;
+          section.focus({preventScroll:true});
+          const pane = section.closest<HTMLElement>(
+            '.pdp-layout[data-scroll-purchase="true"] .pdp-information, .pdp-layout[data-bounded="true"][data-scroll-purchase="false"] .pdp-details-scroll',
+          );
+          if (pane) {
+            pane.scrollTop += section.getBoundingClientRect().top - pane.getBoundingClientRect().top - pane.clientTop - 8;
+          } else {
+            section.scrollIntoView({block:"start"});
+          }
         }}>{label}</button>)}
     </nav>}
     <PdpBuyingOptions item={item} variantId={variant.id} label={variant.label} quantity={quantity}
