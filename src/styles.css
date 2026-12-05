@@ -751,8 +751,27 @@ label > select {
 .pdp-gallery .detail-image {
   aspect-ratio: 4 / 3;
   object-fit: contain;
+  object-position: center top;
   width: 100%;
   height: auto;
+}
+.pdp-gallery-controls .outline {
+  padding: 6px 10px;
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-width: 767px) {
+  .pdp-gallery-controls .commerce-thumbnail {
+    width: 42px;
+    height: 34px;
+  }
+  .pdp-gallery-controls .outline span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 .pdp-image-placeholder { aspect-ratio: 4 / 3; }
 .pdp-shelf > h2 {

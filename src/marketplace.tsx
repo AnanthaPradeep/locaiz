@@ -576,7 +576,7 @@ function ListingDetail({ item }: { item: Listing }) {
               </Dialog.Portal>
             </Dialog.Root>
             {variant.photos.length > 1 && (
-              <div className="actions">
+              <div className={shop ? "actions pdp-gallery-controls" : "actions"}>
                 {shop && <button type="button" className="outline" onClick={() => movePhoto(-1)} aria-label="Previous gallery image">‹</button>}
                 {variant.photos.map((image, index) => (
                   <button key={image} className="outline" onClick={() => setPhotoIndex(index)} aria-pressed={photoIndex === index}>
@@ -608,6 +608,7 @@ function ListingDetail({ item }: { item: Listing }) {
               <div className="pdp-purchase-fields"><label>
                 Variant
                 <select
+                  aria-label="Variant"
                   value={variant.id}
                   onChange={(event) => selectVariant(event.target.value)}
                 >
@@ -861,10 +862,18 @@ function ListingDetail({ item }: { item: Listing }) {
           <p role="status">{message}</p>
         </div>;
   const details = <>
+    {item.specifications && <nav className="actions" aria-label="Product detail sections">
+      {[["pdp-description","Description"],["pdp-specifications","Specifications"]].map(([id,label])=>
+        <button type="button" className="outline" key={id} onClick={()=>{
+          const section=document.getElementById(id);
+          section?.focus({preventScroll:true});
+          section?.scrollIntoView({block:"nearest"});
+        }}>{label}</button>)}
+    </nav>}
     <PdpBuyingOptions item={item} variantId={variant.id} label={variant.label} quantity={quantity}
       retailAvailable={variant.stock>0 && !item.quoteOnly} nearbyProduct={nearbyProduct} canSource={!!supplierOffers.length || !!item.quoteOnly} />
     {item.specifications && <section className="record" aria-labelledby="pdp-description">
-      <h2 id="pdp-description">Description</h2>
+      <h2 id="pdp-description" tabIndex={-1}>Description</h2>
       <p>{item.detail} · {Object.values(item.specifications).join(" · ")}</p>
     </section>}
     <section className="record market-stack" aria-label="Product passport">
@@ -872,7 +881,7 @@ function ListingDetail({ item }: { item: Listing }) {
       <dl><dt>Brand</dt><dd>{item.detail}</dd><dt>Model</dt><dd>{item.id.toUpperCase()}</dd>
         <dt>Origin and provenance</dt><dd>Demo product record · Manufacturer and country of origin unverified</dd>
         <dt>Warranty</dt><dd>12-month sample warranty on standard retail offer</dd></dl>
-      {item.specifications && <><h3 id="pdp-specifications">Product specifications</h3><dl>{Object.entries(item.specifications).map(([label,value])=>
+      {item.specifications && <><h3 id="pdp-specifications" tabIndex={-1}>Product specifications</h3><dl>{Object.entries(item.specifications).map(([label,value])=>
         <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></>}
       <div className="actions">
         {!nearbyProduct && <Link className="outline" to="/nearby">Find local pickup</Link>}

@@ -15,6 +15,8 @@ test("PDP splits its scroll on desktop and falls back on short and mobile screen
   await details.press("PageDown");
   await expect.poll(()=>details.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
   expect(await gallery.boundingBox()).toEqual(before);
+  await details.evaluate((element)=>element.scrollTop=0);
+  await details.blur();
   await expect(main.getByRole("button",{name:"Add to cart",exact:true}).first()).toBeVisible();
   await expect(main.getByRole("region",{name:"Works With This Product"}).getByRole("link",{name:"Studio Headphone Replacement Pads"})).toBeVisible();
   await expect(main.getByRole("region",{name:"Similar Products"}).getByRole("link",{name:"True Wireless Earbuds"})).toBeVisible();
@@ -27,6 +29,10 @@ test("PDP splits its scroll on desktop and falls back on short and mobile screen
       await page.screenshot({path:info.outputPath("pdp-v2-"+label+".png")});
     }
   }
+  await page.setViewportSize({width:1440,height:1000});
+  await page.getByRole("button",{name:"Switch to dark theme"}).click();
+  await expect(title).toBeVisible();
+  await expect(details).toBeVisible();
 });
 
 test("PDP recovers a sold-out variant without changing selection automatically",async({page})=>{
