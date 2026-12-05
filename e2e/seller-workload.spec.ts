@@ -43,4 +43,12 @@ test("@journey workload previews a quote without reserving capacity", async ({pa
   await page.goto(workloadUrl);
   await expect(workload.getByText("45 baskets", {exact:true})).toBeVisible();
   await expect(workload.getByText("15 baskets", {exact:true})).toBeVisible();
+  await workload.getByRole("button", {name:"Next week"}).click();
+  await workload.getByText("Manage Weekly Capacity", {exact:true}).click();
+  await workload.getByLabel("Weekly capacity quantity").fill("0");
+  await workload.getByRole("button", {name:"Save weekly capacity"}).click();
+  await expect(workload.getByText("Weekly capacity saved.")).toBeVisible();
+  await page.reload();
+  await workload.getByText("Manage Weekly Capacity", {exact:true}).click();
+  await expect(workload.getByLabel("Weekly capacity quantity")).toHaveValue("0");
 });

@@ -8,11 +8,14 @@ const order: CalendarOrder = {
   originalQuantity: 65, quantity: 65, originalReady: "2026-12-08", quoteId: "quote",
   hasAmendment: false, amendments: [], batches: [], changeStatuses: [], replacements: [],
 };
+const batch: DeliveryBatch = {id: "batch", batch_number: 1, first_unit: 1, last_unit: 20,
+  specification: "Natural weave", specification_version: 0, ready_date: "2026-12-08",
+  packed_at: "2026-12-07T12:00:00Z", note: "", journey_batch_events: []};
 
 describe("weekly seller workload", () => {
   it("counts overlapping completed and packed units once", () => {
     const setup = {...order, production: {stage: "making", completed_quantity: 20, ready_date: null},
-      batches: [{first_unit: 1, last_unit: 20}, {first_unit: 19, last_unit: 20}] as DeliveryBatch[]};
+      batches: [batch, {...batch, id: "second", batch_number: 2, first_unit: 19}]};
     const items = pendingWorkload([setup, {...order, status: "cancelled"}, {...order, status: "completed"}],
       new Map(), new Map([["quote", "baskets"]]), []);
     expect(capacityFor(items, "baskets", "2026-12-07", 60, 30)).toMatchObject({
