@@ -22,6 +22,7 @@ export type Decision = {
 };
 
 export type DecisionQuote = {
+  proposed_ready_date?: string | null;
   brief_revision_id?: string;
   id: string; thread_id: string; revision: number; currency: string; unit_minor: number; moq: number;
   tiers: { quantity: number; minor: number }[]; shipping_minor: number | null; tax_minor: number | null;

@@ -137,6 +137,7 @@ test("@journey craft sample revisions and approval hand off to a separately conf
     await page.getByRole("button", { name: "Select quote", exact: true }).click();
     await seller.reload();
     await seller.getByRole("button", { name: "Confirm quoted terms" }).click();
+    await seller.getByRole("button", { name: "Confirm Existing Terms" }).click();
     await expect(seller.getByText(/Quote confirmed/)).toBeVisible();
     await page.reload();
     await expect(page.getByText("Approve the current sample before creating the bulk order.")).toBeVisible();

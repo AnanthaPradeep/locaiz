@@ -95,13 +95,36 @@ end $$;
 reset role;
 select set_config('request.jwt.claim.sub',(select id::text from auth.users where email='seller-a@stock.example.com'),true);
 set local role authenticated;
-select public.journey_action('confirm_terms',jsonb_build_object('id',current_setting('journey_test.thread'),'quote',current_setting('journey_test.quote')));
+do $$
+declare
+  t uuid := current_setting('journey_test.thread')::uuid;
+  q uuid := current_setting('journey_test.quote')::uuid;
+  payload jsonb := jsonb_build_object('id',t,'quote',q);
+begin
+  begin
+    perform public.journey_action('confirm_terms',payload);
+    raise exception 'Legacy confirmation unexpectedly bypassed review';
+  exception when raise_exception then
+    if sqlerrm <> 'A fresh capacity review is required' then raise; end if;
+  end;
+  payload := payload || jsonb_build_object('reviewToken',public.review_quote_capacity(t,q)->>'token','confirmationKey',gen_random_uuid());
+  perform public.journey_action('confirm_terms',payload);
+  perform public.journey_action('confirm_terms',payload);
+end $$;
 select public.journey_sample_action('preparing',jsonb_build_object('thread',current_setting('journey_test.thread'),'sample',current_setting('journey_test.sample')));
 select public.journey_sample_action('dispatched',jsonb_build_object('thread',current_setting('journey_test.thread'),'sample',current_setting('journey_test.sample')));
 reset role;
 select set_config('request.jwt.claim.sub',(select id::text from auth.users where email='buyer-a@stock.example.com'),true);
 set local role authenticated;
 do $$begin
+ if (select count(*) from public.journey_events where thread_id=current_setting('journey_test.thread')::uuid
+   and event_key='terms:'||current_setting('journey_test.quote')) <> 1 then
+   raise exception 'Expected one buyer-visible confirmation event';
+ end if;
+ begin
+  perform public.review_quote_capacity(current_setting('journey_test.thread')::uuid,current_setting('journey_test.quote')::uuid);
+  raise exception 'Buyer could review seller capacity';
+ exception when insufficient_privilege then null; end;
  begin
   perform public.journey_action('create_order',jsonb_build_object('id',current_setting('journey_test.thread'),'quote',current_setting('journey_test.quote')));
   raise exception 'Bulk order created before sample approval';

@@ -1,5 +1,7 @@
 # Seller Workload & Capacity
 
+See [Capacity Impact Review](QUOTE-CAPACITY-REVIEW.md) for the seller's fresh capacity check before confirming a selected quote.
+
 In connected Seller Studio, select a business and open **Workload** next to Calendar. Choose a production group and a Monday–Sunday week. Capacity is manual per week and group. Zero represents an explicit limit. Missing capacity displays **Capacity not set**. A group can be renamed or made inactive while its mappings and past settings remain available.
 
 Owners and managers configure capacity, classify owned catalogue products and classify unassigned confirmed allocations. Catalogue members can read capacity and prepare quotes. Capacity limits, allocation mappings and the workload breakdown are seller operations. The migration enforces business membership and same-business foreign keys. Setup changes capture the last editor and timestamp.

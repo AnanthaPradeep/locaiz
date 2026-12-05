@@ -5,8 +5,7 @@ import { calendarDate, dateOnly, shiftDate, weekStart } from "./fulfilment-calen
 import { useMarketMutation } from "./market-account";
 import { marketClient } from "./market-foundation";
 import { orderActionHref } from "./order-attention";
-import { readCalendarOrders } from "./seller-calendar";
-import { capacityFor, pendingWorkload, type AllocationGroup, type CapacityGroup } from "./seller-workload-model";
+import { capacityFor, type WorkloadItem, type CapacityGroup } from "./seller-workload-model";
 
 type WeeklySetting = {group_id: string; week_start: string; capacity_units: number; note: string};
 const shortDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
@@ -31,17 +30,17 @@ function useWorkload(user: string, business: string) {
           if (data.length < 200) return rows;
         }
       }
-      const [groups, weekly, products, quotes, allocations, orders] = await Promise.all([
+      const [groups, weekly, products, quotes, workload] = await Promise.all([
         read<CapacityGroup>("seller_capacity_groups", "id,name,unit,active", ["name", "id"]),
         read<WeeklySetting>("seller_weekly_capacities", "group_id,week_start,capacity_units,note", ["group_id", "week_start"]),
         read<{product_id: string; group_id: string}>("seller_product_capacity_groups", "product_id,group_id", ["product_id"]),
         read<{quote_id: string; group_id: string}>("seller_quote_capacity_groups", "quote_id,group_id", ["quote_id"]),
-        read<AllocationGroup>("seller_order_capacity_allocations", "order_id,first_unit,last_unit,group_id,updated_at", ["order_id","first_unit","last_unit"]),
-        readCalendarOrders(user, business, signal),
+        client.rpc("seller_workload_allocations", {business}).abortSignal(signal),
       ]);
       const productGroups = new Map(products.map((item) => [item.product_id, item.group_id]));
       const quoteGroups = new Map(quotes.map((item) => [item.quote_id, item.group_id]));
-      return {groups, weekly, productGroups, quoteGroups, items: pendingWorkload(orders, productGroups, quoteGroups, allocations)};
+      if (workload.error) throw workload.error;
+      return {groups, weekly, productGroups, quoteGroups, items: (workload.data ?? []) as unknown as WorkloadItem[]};
     },
   });
 }

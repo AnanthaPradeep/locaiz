@@ -180,6 +180,7 @@ test("@journey a buyer and supplier exchange private files, revise a quote, and 
     await selection.click();
     await s.reload();
     await s.getByRole("button", { name: "Confirm quoted terms" }).click();
+    await s.getByRole("button", { name: "Confirm Existing Terms" }).click();
     await b.reload();
     await b.getByText("Review and create order", { exact: true }).click();
     const createOrder = b.getByRole("button", { name: "Confirm and create order" });

@@ -215,6 +215,7 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     await expect(handoff).toContainText("Waiting for supplier confirmation.");
     await seller.reload();
     await seller.getByRole("button", { name: "Confirm quoted terms" }).click();
+    await seller.getByRole("button", { name: "Confirm Existing Terms" }).click();
     await expect(seller.getByText(/Quote confirmed/)).toBeVisible();
     await handoff.getByRole("link", { name: "Request Sample" }).click();
     const sample = page.getByRole("region", { name: "Sample approval" });
