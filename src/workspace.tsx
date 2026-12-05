@@ -4,6 +4,7 @@ import { findRegionalCraft } from "./regional-crafts";
 import { CraftBriefFields } from "./craft-brief-fields";
 import { craftBriefLines, fieldsForCraft } from "./craft-brief";
 import { marketClient } from "./market-foundation";
+import { DeliveryRiskNotifications } from "./buyer-delivery-plan";
 import { parseIntent } from "./buyer-intent";
 import { BasketComparisonDemo, QuoteComparison } from "./quote-comparison";
 import { MatchAlerts, SavedSearches } from "./saved-search-ui";
@@ -855,6 +856,7 @@ export default function Workspace({
             Stock notifications
           </Link>
           <MatchAlerts />
+          <DeliveryRiskNotifications />
           <Records
             entries={[
               ...demo.orders,
