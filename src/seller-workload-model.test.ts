@@ -6,7 +6,7 @@ import { capacityFor, pendingWorkload } from "./seller-workload-model";
 const order: CalendarOrder = {
   id: "order", thread: "thread", title: "Baskets", status: "preparing", method: "shipping",
   originalQuantity: 65, quantity: 65, originalReady: "2026-12-08", quoteId: "quote",
-  amendments: [], batches: [], changeStatuses: [], replacements: [],
+  hasAmendment: false, amendments: [], batches: [], changeStatuses: [], replacements: [],
 };
 
 describe("weekly seller workload", () => {
