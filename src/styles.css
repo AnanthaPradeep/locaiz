@@ -774,9 +774,16 @@ label > select {
   }
 }
 .pdp-image-placeholder { aspect-ratio: 4 / 3; }
+.pdp-details-content > .record > h2 {
+  font-size: clamp(1.25rem, 2vw, 1.65rem);
+  line-height: 1.2;
+}
 .pdp-shelf > h2 {
   margin-bottom: 12px;
   scroll-margin-top: 2rem;
+}
+.pdp-shelf .home-collection > .home-collection-track {
+  max-width: calc(var(--columns) * 300px + (var(--columns) - 1) * var(--card-gap));
 }
 @media (min-width: 768px) {
   .pdp-layout {
@@ -788,14 +795,21 @@ label > select {
     height: 100%;
     min-height: 0;
   }
-  .pdp-layout[data-bounded="true"] .pdp-details-scroll {
+  .pdp-layout[data-bounded="true"][data-scroll-purchase="false"] .pdp-details-scroll,
+  .pdp-layout[data-scroll-purchase="true"] .pdp-information {
     min-height: 0;
     overflow-y: auto;
     scrollbar-gutter: stable;
-    padding: 3px;
+    padding: 3px 8px 3px 3px;
+  }
+  .pdp-layout[data-scroll-purchase="true"] .pdp-information > * {
+    flex: none;
+  }
+  .pdp-details-scroll, .pdp-layout[data-scroll-purchase="true"] .pdp-information {
+    scrollbar-width: thin;
   }
   .pdp-layout[data-bounded="true"] .pdp-photo-stack .detail-image {
-    max-height: calc(var(--pdp-height) - 84px);
+    max-height: calc(var(--pdp-gallery-limit) - 84px);
   }
 }
 .commerce-pagination {

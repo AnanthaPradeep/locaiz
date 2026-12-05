@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("PDP splits its scroll on desktop and falls back on short and mobile screens",async({page},info)=>{
+test("PDP aligns desktop panels and adapts scrolling to short and mobile screens",async({page},info)=>{
   await page.setViewportSize({width:1440,height:1000});
   await page.goto("/#/listing/shop/studio-headphones");
   const main=page.locator("main");
@@ -20,10 +20,22 @@ test("PDP splits its scroll on desktop and falls back on short and mobile screen
   await expect(main.getByRole("button",{name:"Add to cart",exact:true}).first()).toBeVisible();
   await expect(main.getByRole("region",{name:"Works With This Product"}).getByRole("link",{name:"Studio Headphone Replacement Pads"})).toBeVisible();
   await expect(main.getByRole("region",{name:"Similar Products"}).getByRole("link",{name:"True Wireless Earbuds"})).toBeVisible();
+  const shelf = main.getByRole("region",{name:"Similar Products"});
+  expect((await shelf.getByRole("listitem").first().boundingBox())!.width).toBeLessThanOrEqual(300);
   for(const [width,height,label] of [[1440,1000,"desktop"],[1024,500,"short"],[768,900,"tablet"],[390,844,"mobile"],[360,780,"small"]] as const){
     await page.setViewportSize({width,height});
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-    if(width<768||height<600) await expect(page.locator(".pdp-layout")).toHaveAttribute("data-bounded","false");
+    if(width<768) await expect(page.locator(".pdp-layout")).toHaveAttribute("data-bounded","false");
+    if(label==="short") {
+      const right = main.getByRole("region",{name:"Product information and purchase options"});
+      await right.focus();
+      await right.press("PageDown");
+      await expect.poll(()=>right.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
+      const gap = await page.locator(".pdp-layout").evaluate(element=>
+        element.getBoundingClientRect().bottom - element.querySelector(".pdp-gallery")!.getBoundingClientRect().bottom);
+      expect(gap).toBeLessThan(40);
+      await right.evaluate(element=>element.scrollTop=0);
+    }
     if(label==="desktop"||label==="short"||label==="mobile"){
       await page.evaluate(()=>scrollTo(0,0));
       await page.screenshot({path:info.outputPath("pdp-v2-"+label+".png")});
