@@ -47,7 +47,7 @@ test("@market exact-variant restock is durable, concurrent-safe, and account iso
   await page.getByRole("link",{name:"Sign in to save alert"}).click();
   await page.getByLabel("Email").fill("buyer-a@stock.example.com");
   await page.getByLabel("Password").fill(password!);
-  await page.getByRole("button",{name:"Sign in",exact:true}).click();
+  await page.locator("main form").getByRole("button",{name:"Sign in",exact:true}).click();
   await page.getByRole("link",{name:"Return to product"}).click();
   await expect(page.getByLabel("Variant",{exact:true})).toHaveValue("GIFT");
   await page.getByRole("button",{name:"Notify me when back",exact:true}).click();
@@ -66,12 +66,13 @@ test("@market exact-variant restock is durable, concurrent-safe, and account iso
   await inventory("STANDARD",10);
   expect((await rows()).data?.[0].status).toBe("active");
   expect((await other.rpc("subscribe_variant_restock",args)).data).toBe("active");
+  const context = page.context();
   await page.close();
   await Promise.all([inventory("GIFT",5),inventory("GIFT",5)]);
   expect((await rows()).data).toEqual([{...active[0],status:"notified"}]);
   expect((await other.from("market_restock_subscriptions").select("status").eq("product_id",product)).data).toEqual([{status:"notified"}]);
   await inventory("GIFT",0);
-  const reopened=await page.context().newPage();
+  const reopened=await context.newPage();
   await reopened.goto("/#/account/notifications");
   const history=reopened.getByRole("region",{name:"Restock Alerts",exact:true});
   await expect(history.getByText("Gift packaging was back in stock at the time of this alert.")).toHaveCount(1);

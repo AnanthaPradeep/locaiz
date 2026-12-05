@@ -88,7 +88,9 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: project-decision-responsive
-          path: test-results/**/project-decision-*.png
+          path: |
+            test-results/**/project-decision-*.png
+            test-results/**/restock-desktop.png
           if-no-files-found: ignore
       - if: always()
         run: supabase stop
