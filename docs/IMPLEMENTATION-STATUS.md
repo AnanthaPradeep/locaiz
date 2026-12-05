@@ -4,6 +4,8 @@
 
 Seller Studio includes a read-only agenda for production estimates, dispatch proposals and approvals, pickup windows and replacements. See [Seller fulfilment calendar](SELLER-FULFILMENT-CALENDAR.md).
 
+Seller Studio Workload adds business-owned production groups, weekly capacity settings, confirmed production load and non-blocking quote previews. See [Seller workload](SELLER-WORKLOAD.md).
+
 ## Recently viewed products
 
 Home presents up to eight locally viewed Shop products and a Clear history action. See [Recently viewed products](RECENTLY-VIEWED-PRODUCTS.md).
