@@ -27,7 +27,7 @@ test("PDP aligns desktop panels and adapts scrolling to short and mobile screens
   await expect(main.getByRole("region",{name:"Similar Products"}).getByRole("link",{name:"True Wireless Earbuds"})).toBeVisible();
   const shelf = main.getByRole("region",{name:"Similar Products"});
   expect((await shelf.getByRole("listitem").first().boundingBox())!.width).toBeLessThanOrEqual(300);
-  for(const [width,height,label] of [[1440,1000,"desktop"],[1024,500,"short"],[768,900,"tablet"],[390,844,"mobile"],[360,780,"small"]] as const){
+  for(const [width,height,label] of [[1440,900,"desktop"],[1024,768,"laptop"],[1024,500,"short"],[768,900,"tablet"],[390,844,"mobile"],[360,780,"small"]] as const){
     await page.setViewportSize({width,height});
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     if(width<768) await expect(page.locator(".pdp-layout")).toHaveAttribute("data-bounded","false");
@@ -53,6 +53,34 @@ test("PDP aligns desktop panels and adapts scrolling to short and mobile screens
   await page.getByRole("button",{name:"Switch to dark theme"}).click();
   await expect(title).toBeVisible();
   await expect(details).toBeVisible();
+});
+
+test("PDP detail shortcuts work with wheel scrolling and without moving the desktop page", async ({page}) => {
+  await page.setViewportSize({width:1440,height:1000});
+  await page.goto("/#/listing/shop/studio-headphones");
+  const layout = page.locator(".pdp-layout");
+  const details = page.getByRole("region",{name:"Product details",exact:true});
+  const shortcuts = page.getByRole("navigation",{name:"Product detail sections"});
+  for (const [label, heading] of [["Description","Description"],["Specifications","Product specifications"]]) {
+    await details.evaluate(element=>element.scrollTop=0);
+    await shortcuts.getByRole("button",{name:label,exact:true}).focus();
+    const pageOffset = await page.evaluate(()=>scrollY);
+    await page.keyboard.press("Enter");
+    const target = details.getByRole("heading",{name:heading,exact:true});
+    await expect(target).toBeFocused();
+    await expect(target).toBeInViewport();
+    expect(await page.evaluate(()=>scrollY)).toBe(pageOffset);
+  }
+  await details.evaluate(element=>element.scrollTop=0);
+  await details.hover();
+  await page.mouse.wheel(0, 100);
+  await expect.poll(()=>details.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
+  await page.setViewportSize({width:390,height:844});
+  await expect(layout).toHaveAttribute("data-bounded","false");
+  await shortcuts.getByRole("button",{name:"Description",exact:true}).click();
+  await expect(details.getByRole("heading",{name:"Description",exact:true})).toBeInViewport();
+  await page.getByRole("heading",{name:"Where & how to buy"}).scrollIntoViewIfNeeded();
+  await expect(page.getByRole("heading",{name:"Where & how to buy"})).toBeInViewport();
 });
 
 test("PDP recovers a sold-out variant without changing selection automatically",async({page})=>{
