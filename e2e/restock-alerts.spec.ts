@@ -36,10 +36,10 @@ test("@market exact-variant restock is durable, concurrent-safe, and account iso
     if(error) throw error;
     return client;
   }
-  const [buyer, other, seller] = await Promise.all([actor("buyer-a"),actor("buyer-b"),actor("seller-b")]);
+  const [buyer, other, seller] = await Promise.all([actor("buyer-a"),actor("buyer-b"),actor("restock-seller")]);
   const args={p_product:product,p_variant:"GIFT"};
   async function inventory(sku:string, quantity:number) {
-    const {error}=await seller.rpc("market_action",{action_name:"inventory",payload:{business:"30000000-0000-4000-8000-000000000010",target:product,sku,quantity}});
+    const {error}=await seller.rpc("market_action",{action_name:"inventory",payload:{business:"30000000-0000-4000-8000-000000000089",target:product,sku,quantity}});
     if(error) throw error;
   }
   const rows = () => buyer.from("market_restock_subscriptions").select("id,status,variant_id").eq("product_id",product);

@@ -235,7 +235,7 @@ export function PublishedProduct({ id }: { id: string }) {
         <h1>{item.name}</h1>
         {variant ? <>
           <label>Variant
-            <select value={variant.id} onChange={event=>{
+            <select aria-label="Variant" value={variant.id} onChange={event=>{
               const next = new URLSearchParams(params);
               next.set("item",id);
               next.set("sku",event.target.value);
