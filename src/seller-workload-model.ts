@@ -23,7 +23,7 @@ export function pendingWorkload(orders: CalendarOrder[], products: Map<string, s
     const assignments = mappings.filter((entry) => entry.order_id === order.id)
       .sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.first_unit - b.first_unit || a.last_unit - b.last_unit);
     for (const allocation of effectiveAllocations(order.originalQuantity, "", order.originalReady, order.amendments)) {
-      const readyDate = dateOnly(allocation.scheduleVersion ? allocation.readyDate : order.production?.ready_date ?? allocation.readyDate);
+      const readyDate = dateOnly(allocation.readyDate ?? order.production?.ready_date);
       const boundaries = new Set([allocation.first, allocation.last + 1]);
       for (const assignment of assignments) {
         if (assignment.first_unit > allocation.last || assignment.last_unit < allocation.first) continue;

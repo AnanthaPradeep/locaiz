@@ -187,8 +187,8 @@ async function connectedEntries(user: string) {
         id: "event-" + row.id,
         title: row.kind,
         date: row.created_at,
-        href: "/account/journey?thread=" + row.thread_id,
-        kind: row.kind.startsWith("Batch ") ? "Delivery" : row.kind.startsWith("Order ") ? "Orders" : "Messages",
+        href: "/account/journey?thread=" + row.thread_id + (/schedule/i.test(row.kind) ? "&focus=order-schedule-change" : ""),
+        kind: row.kind.startsWith("Batch ") ? "Delivery" : row.kind.startsWith("Order ") || /schedule/i.test(row.kind) ? "Orders" : "Messages",
       })),
     ...orders.data!.map((row): Entry => ({
       id: "order-" + row.id,

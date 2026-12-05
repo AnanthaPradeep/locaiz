@@ -34,6 +34,9 @@ declare
   handoff uuid;
   receipt uuid;
   replacement uuid;
+  schedule_request uuid;
+  schedule_proposal uuid;
+  snapshot jsonb;
   iteration integer;
 begin
   perform set_config('request.jwt.claim.sub',current_setting('batch.seller'),true);
@@ -55,6 +58,56 @@ begin
     perform public.journey_batch_delivery('pack',input || jsonb_build_object('requestKey',gen_random_uuid(),'first',61,'quantity',1));
     raise exception 'Unfinished allocation succeeded';
   exception when raise_exception then if sqlerrm <> 'Every unit must be completed and available to pack' then raise; end if; end;
+
+  -- Roll back just this schedule scenario to keep the delivery regression intact.
+  begin
+    snapshot:=base||jsonb_build_object('requestKey',gen_random_uuid(),'first',61,'last',100,'readyDate',current_date+12,
+      'reason','Weaving material delayed','expectedProduction',1,'expectedOrderVersion',0,'expectedOrderStatus','preparing');
+    schedule_request:=public.journey_order_change('propose_schedule',snapshot);
+    if public.journey_order_change('propose_schedule',snapshot)<>schedule_request then raise exception 'Schedule replay changed request'; end if;
+    if exists (select 1 from public.journey_order_amendments where order_id=order_key) then raise exception 'Pending proposal changed agreed terms'; end if;
+    if not exists(select 1 from jsonb_array_elements(public.seller_workload_allocations('30000000-0000-4000-8000-000000000010')) j
+      where j->>'orderId'=order_key::text and (j->>'pending')::integer=40 and (j->>'readyDate')::date=current_date+5)
+      then raise exception 'Pending workload moved before approval'; end if;
+    begin
+      perform public.journey_order_change('propose_schedule',snapshot||jsonb_build_object('requestKey',gen_random_uuid()));
+      raise exception 'Overlapping request succeeded';
+    exception when raise_exception then if sqlerrm<>'This order already has an open change request' then raise; end if; end;
+    perform public.journey_record_production(base||jsonb_build_object('requestKey',gen_random_uuid(),
+      'expectedRevision',1,'stage','making','completed',80,'readyDate',current_date+5));
+    perform public.journey_batch_delivery('pack',base||jsonb_build_object('requestKey',gen_random_uuid(),
+      'first',61,'quantity',20,'version',0,'completed',80,'readyDate',current_date+5));
+    select id into schedule_proposal from public.journey_order_change_proposals where request_id=schedule_request and revision=1;
+    input:=base||jsonb_build_object('requestKey',gen_random_uuid(),'request',schedule_request,'proposal',schedule_proposal,'revision',1);
+    perform set_config('request.jwt.claim.sub',current_setting('batch.other'),true);
+    begin
+      perform public.journey_order_change('accept',input);
+      raise exception 'Other buyer accepted a private schedule';
+    exception when insufficient_privilege then null; end;
+    perform set_config('request.jwt.claim.sub',current_setting('batch.buyer'),true);
+    begin
+      perform public.journey_order_change('accept',input);
+      raise exception 'Stale schedule accepted';
+    exception when raise_exception then if sqlerrm<>'Production or order status changed. Ask the maker for a revised schedule.' then raise; end if; end;
+    perform public.journey_order_change('clarify',input||jsonb_build_object('requestKey',gen_random_uuid(),'reason','What about packed units?'));
+    perform set_config('request.jwt.claim.sub',current_setting('batch.seller'),true);
+    schedule_proposal:=public.journey_order_change('revise_schedule',snapshot||jsonb_build_object('requestKey',gen_random_uuid(),
+      'request',schedule_request,'first',81,'expectedProduction',2));
+    perform set_config('request.jwt.claim.sub',current_setting('batch.buyer'),true);
+    input:=input||jsonb_build_object('requestKey',gen_random_uuid(),'proposal',schedule_proposal,'revision',2);
+    accepted:=public.journey_order_change('accept',input);
+    if public.journey_order_change('accept',input)<>accepted then raise exception 'Acceptance replay created a new amendment'; end if;
+    if not exists(select 1 from public.journey_order_amendments where id=accepted and first_unit=81 and last_unit=100
+      and effective_quantity=100 and schedule_only and cost_delta_minor=0 and specification='' and ready_date=current_date+12)
+      then raise exception 'Accepted schedule did not preserve the agreed terms'; end if;
+    if not exists(select 1 from public.journey_delivery_batches where id=first_batch and first_unit=1 and last_unit=60
+      and ready_date=current_date+3 and schedule_version=0) then raise exception 'Packed batch snapshot changed'; end if;
+    perform set_config('request.jwt.claim.sub',current_setting('batch.seller'),true);
+    if not exists(select 1 from jsonb_array_elements(public.seller_workload_allocations('30000000-0000-4000-8000-000000000010')) j
+      where j->>'orderId'=order_key::text and (j->>'pending')::integer=20 and (j->>'readyDate')::date=current_date+12)
+      then raise exception 'Accepted schedule did not move remaining workload'; end if;
+    raise exception 'Schedule scenario complete';
+  exception when raise_exception then if sqlerrm<>'Schedule scenario complete' then raise; end if; end;
 
   for iteration in 1..2 loop
     perform set_config('request.jwt.claim.sub',current_setting('batch.seller'),true);

@@ -21,19 +21,26 @@ export const proposalSchema = z.object({
 });
 export type ChangeRequestInput = z.infer<typeof requestSchema>;
 export type ChangeProposal = {
+  schedule?: MakerScheduleRange | null;
   id: string; revision: number; proposed_by: string; created_at: string;
   affected_quantity: number; target_quantity: number | null; specification: string; ready_date: string;
   cost_delta_minor: number; currency: string; charges: "included" | "pending"; impact_notes: string;
   production_revision: number; completed_quantity: number; order_version: number; order_status: string;
 };
 export type ChangeRequest = {
+  initiator_side?: "buyer" | "seller";
   id: string; requested_by: string; created_at: string; change_type: keyof typeof changeTypes; status: string;
   proposed_specification: string; affected_quantity: number; target_quantity: number | null; preferred_ready_date: string | null;
   reason: string; notes: string;
   original: { effectiveQuantity: number; completedQuantity: number; readyDate: string | null };
   journey_order_change_proposals: ChangeProposal[];
 };
+export type MakerScheduleRange = {
+  first: number; last: number; readyDate: string; specification: string;
+  scheduleVersion: number; specificationVersion: number;
+};
 export type OrderAmendment = {
+  schedule_only?: boolean;
   id: string; request_id: string; proposal_id: string; version: number; accepted_at: string; accepted_by: string;
   first_unit: number; last_unit: number; effective_quantity: number; completed_at_acceptance: number;
   specification: string; ready_date: string; cost_delta_minor: number; currency: string;

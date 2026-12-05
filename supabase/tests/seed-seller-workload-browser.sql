@@ -30,7 +30,7 @@ begin
   insert into public.journey_quote_revisions(thread_id,revision,currency,unit_minor,moq,production_days,delivery_supported,method,custom_terms,expires_at,created_by)
     values (thread,1,'INR',1500,1,5,true,'shipping','',now()+interval '5 days',seller) returning id into quote_key;
   insert into public.journey_orders(thread_id,quote_id,buyer_id,business_id,terms,status)
-    values (thread,quote_key,buyer,business,'{"requirement":{"title":"CI Confirmed Basket Order","quantity":65,"unit":"units"},"quote":{"method":"shipping"}}','preparing') returning id into order_key;
+    values (thread,quote_key,buyer,business,'{"requirement":{"title":"CI Confirmed Basket Order","quantity":65,"unit":"units"},"quote":{"currency":"INR","method":"shipping"},"appliedUnitMinor":1500,"totalMinor":97500}','preparing') returning id into order_key;
   insert into public.journey_production_updates(order_id,revision,request_key,stage,completed_quantity,ready_date)
     values (order_key,1,gen_random_uuid(),'making',20,current_date);
   insert into public.journey_delivery_batches(order_id,batch_number,first_unit,last_unit,order_version,specification_version,schedule_version,specification,ready_date,note)

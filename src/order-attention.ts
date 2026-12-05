@@ -9,6 +9,7 @@ export type AttentionOrder = {
   quantity: number;
   production?: { stage: string; completed_quantity: number };
   changeStatuses: string[];
+  scheduleStatus?: string;
   hasAmendment: boolean;
   batches: DeliveryBatch[];
   handoff?: { ordered_quantity: number; received_quantity: number | null } | null;
@@ -35,6 +36,8 @@ export function orderActions(order: AttentionOrder, role: AttentionRole): Attent
   const completed = production?.completed_quantity ?? 0;
   const batchEditable = status === "preparing" && !order.changeStatuses.some((state) => openChangeStatuses.includes(state));
   const actions: AttentionAction[] = batchEditable ? eligibleBatchActions(batches, !buyer, method) : [];
+  if (buyer && order.scheduleStatus === "proposal_received") actions.unshift({label:"Review schedule change",target:"order-schedule-change",priority:0});
+  if (!buyer && order.scheduleStatus === "clarification_requested") actions.unshift({label:"Review schedule clarification",target:"order-schedule-change",priority:0});
   if (buyer) return actions;
   const progress = batchProgress(batches, order.quantity, completed);
   if (batchEditable && progress.awaitingPacking > 0) {
@@ -54,6 +57,9 @@ export function orderAttention(order: AttentionOrder, role: AttentionRole) {
   const actions = orderActions(order, role);
   if (order.status === "completed") return { filter: "completed", actions, reason: "Completed" } as const;
   if (actions.length) return { filter: "action", actions, reason: "Needs my action" } as const;
+  if (role === "seller" && order.scheduleStatus === "proposal_received") {
+    return {filter:"waiting",actions,reason:"Waiting for buyer schedule approval"} as const;
+  }
   if (["confirmed", "preparing", "ready", "dispatched"].includes(order.status) &&
     orderActions(order, role === "buyer" ? "seller" : "buyer").length) {
     return { filter: "waiting", actions, reason: role === "buyer" ? "Waiting on maker" : "Waiting on buyer" } as const;

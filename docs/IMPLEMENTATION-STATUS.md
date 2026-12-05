@@ -8,6 +8,8 @@ Seller Studio Workload adds business-owned production groups, weekly capacity se
 
 Selected quotes require a [seller-only capacity review](QUOTE-CAPACITY-REVIEW.md) before terms confirmation. The server rechecks the reviewed state when confirming.
 
+Makers can [propose a new agreed ready date](MAKER-SCHEDULE-CHANGE.md) for an unfinished allocation after order confirmation. Buyer acceptance updates Calendar and Workload.
+
 ## Recently viewed products
 
 Home presents up to eight locally viewed Shop products and a Clear history action. See [Recently viewed products](RECENTLY-VIEWED-PRODUCTS.md).
