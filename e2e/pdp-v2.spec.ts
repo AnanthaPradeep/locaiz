@@ -1,0 +1,48 @@
+import { expect, test } from "@playwright/test";
+
+test("PDP splits its scroll on desktop and falls back on short and mobile screens",async({page},info)=>{
+  await page.setViewportSize({width:1440,height:1000});
+  await page.goto("/#/listing/shop/studio-headphones");
+  const main=page.locator("main");
+  const title=main.getByRole("heading",{level:1});
+  const details=main.getByRole("region",{name:"Product details",exact:true});
+  await expect(title).toHaveCount(1);
+  await expect(title).toHaveText("Studio Wireless Headphones");
+  await expect(page.locator(".pdp-layout")).toHaveAttribute("data-bounded","true");
+  const gallery=main.getByRole("button",{name:"Enlarge product image"});
+  const before=await gallery.boundingBox();
+  await details.focus();
+  await details.press("PageDown");
+  await expect.poll(()=>details.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
+  expect(await gallery.boundingBox()).toEqual(before);
+  await details.evaluate((element)=>element.scrollTop=0);
+  await details.blur();
+  await expect(main.getByRole("button",{name:"Add to cart",exact:true}).first()).toBeVisible();
+  await expect(main.getByRole("region",{name:"Works With This Product"}).getByRole("link",{name:"Studio Headphone Replacement Pads"})).toBeVisible();
+  await expect(main.getByRole("region",{name:"Similar Products"}).getByRole("link",{name:"True Wireless Earbuds"})).toBeVisible();
+  for(const [width,height,label] of [[1440,1000,"desktop"],[1024,500,"short"],[768,900,"tablet"],[390,844,"mobile"],[360,780,"small"]] as const){
+    await page.setViewportSize({width,height});
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    if(width<768||height<600) await expect(page.locator(".pdp-layout")).toHaveAttribute("data-bounded","false");
+    if(label==="desktop"||label==="short"||label==="mobile"){
+      await page.evaluate(()=>scrollTo(0,0));
+      await page.screenshot({path:info.outputPath("pdp-v2-"+label+".png")});
+    }
+  }
+  await page.setViewportSize({width:1440,height:1000});
+  await page.getByRole("button",{name:"Switch to dark theme"}).click();
+  await expect(title).toBeVisible();
+  await expect(details).toBeVisible();
+});
+
+test("PDP recovers a sold-out variant without changing selection automatically",async({page})=>{
+  await page.goto("/#/listing/shop/globe-lamp");
+  await page.getByLabel("Variant",{exact:true}).selectOption("gift");
+  await expect(page.getByText("Out of demo stock",{exact:false})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Add to cart",exact:true}).first()).toBeDisabled();
+  await page.getByRole("button",{name:"Choose Standard"}).click();
+  await expect(page.getByLabel("Variant",{exact:true})).toHaveValue("standard");
+  await expect(page.getByRole("button",{name:"Add to cart",exact:true}).first()).toBeEnabled();
+  await page.getByRole("button",{name:"Save to wishlist"}).click();
+  await expect(page.getByRole("button",{name:"Remove from wishlist",exact:true})).toBeVisible();
+});
