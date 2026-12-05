@@ -33,9 +33,9 @@ export function QuoteCapacityReview({user, thread, quote, seller, commercialTerm
     refetchInterval: 15000,
     queryFn: async ({signal}) => {
       const {data, error} = await marketClient!.rpc("review_quote_capacity", {thread_key: thread, quote_key: quote})
-        .abortSignal(signal).overrideTypes<CapacityReview, {merge: false}>();
+        .abortSignal(signal);
       if (error) throw error;
-      return data;
+      return data as unknown as CapacityReview;
     },
   });
   const current = review.data;

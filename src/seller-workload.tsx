@@ -35,12 +35,12 @@ function useWorkload(user: string, business: string) {
         read<WeeklySetting>("seller_weekly_capacities", "group_id,week_start,capacity_units,note", ["group_id", "week_start"]),
         read<{product_id: string; group_id: string}>("seller_product_capacity_groups", "product_id,group_id", ["product_id"]),
         read<{quote_id: string; group_id: string}>("seller_quote_capacity_groups", "quote_id,group_id", ["quote_id"]),
-        client.rpc("seller_workload_allocations", {business}).abortSignal(signal).overrideTypes<WorkloadItem[], {merge: false}>(),
+        client.rpc("seller_workload_allocations", {business}).abortSignal(signal),
       ]);
       const productGroups = new Map(products.map((item) => [item.product_id, item.group_id]));
       const quoteGroups = new Map(quotes.map((item) => [item.quote_id, item.group_id]));
       if (workload.error) throw workload.error;
-      return {groups, weekly, productGroups, quoteGroups, items: workload.data};
+      return {groups, weekly, productGroups, quoteGroups, items: (workload.data ?? []) as unknown as WorkloadItem[]};
     },
   });
 }
