@@ -6,6 +6,8 @@ type Replacement = AttentionOrder["replacements"][number] & { id: string; quanti
 export type CalendarOrder = Omit<AttentionOrder, "production" | "handoff" | "replacements"> & {
   id: string;
   thread: string;
+  quoteId?: string;
+  productId?: string;
   title: string;
   originalQuantity: number;
   originalReady: string | null;
@@ -56,7 +58,7 @@ export function daysLate(date: string, today: string) {
   return (Date.parse(today + "T00:00:00Z") - Date.parse(date + "T00:00:00Z")) / 86400000;
 }
 
-function dateOnly(value: unknown) {
+export function dateOnly(value: unknown) {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
     Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value ? value : null;
 }

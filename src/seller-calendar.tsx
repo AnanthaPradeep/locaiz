@@ -8,10 +8,11 @@ import { orderActionHref } from "./order-attention";
 
 type CalendarRow = {
   id: string;
+  quote_id: string;
   thread_id: string;
   status: string;
   original_ready_date: string | null;
-  terms: { requirement?: { title?: string; quantity?: number }; quote?: { method?: CalendarOrder["method"] } };
+  terms: { requirement?: { title?: string; quantity?: number; product_id?: string }; quote?: { method?: CalendarOrder["method"] } };
   journey_threads: { journey_rfqs: { title: string } | null } | null;
   journey_production_updates: NonNullable<CalendarOrder["production"]>[];
   journey_order_change_requests: { status: string }[];
@@ -25,7 +26,7 @@ export async function readCalendarOrders(user: string, business: string, signal:
   let cursor: string | undefined;
   for (;;) {
     let request = marketClient!.from("journey_orders").select(
-      `id,thread_id,status,original_ready_date,terms,journey_threads(journey_rfqs(title)),journey_production_updates(stage,completed_quantity,ready_date),journey_order_change_requests(status),journey_order_amendments(*),journey_delivery_batches(${batchSelection}),journey_order_handoffs(ordered_quantity,received_quantity,created_at,pickup_start,pickup_end,pickup_location,journey_order_replacements(id,quantity,expected_date,proposed_at,received_quantity,received_at,accepted_at))`,
+      `id,quote_id,thread_id,status,original_ready_date,terms,journey_threads(journey_rfqs(title)),journey_production_updates(stage,completed_quantity,ready_date),journey_order_change_requests(status),journey_order_amendments(*),journey_delivery_batches(${batchSelection}),journey_order_handoffs(ordered_quantity,received_quantity,created_at,pickup_start,pickup_end,pickup_location,journey_order_replacements(id,quantity,expected_date,proposed_at,received_quantity,received_at,accepted_at))`,
     ).eq("business_id", business).neq("buyer_id", user).neq("status", "cancelled");
     request = historyFrom
       ? request.or(`status.neq.completed,updated_at.gte.${shiftDate(historyFrom, -1)}T00:00:00Z`)
@@ -42,6 +43,7 @@ export async function readCalendarOrders(user: string, business: string, signal:
       const originalQuantity = Number(row.terms.requirement?.quantity);
       orders.push({
         id: row.id, thread: row.thread_id, status: row.status,
+        quoteId: row.quote_id, productId: row.terms.requirement?.product_id,
         title: row.terms.requirement?.title ?? row.journey_threads?.journey_rfqs?.title ?? "Order",
         originalQuantity, originalReady: row.original_ready_date, method: row.terms.quote?.method ?? "shipping",
         quantity: row.journey_order_amendments[0]?.effective_quantity ?? originalQuantity,

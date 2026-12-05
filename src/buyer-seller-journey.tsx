@@ -23,6 +23,7 @@ import { OrderDelivery, type OrderHandoff } from "./order-delivery";
 import { OrderDetailHeader, OrderFulfilmentSummary, OrderNextAction } from "./order-detail";
 import { BatchDelivery, batchProgress, batchStatus, useDeliveryBatches } from "./batch-delivery";
 import { orderActions } from "./order-attention";
+import { QuoteCapacity } from "./seller-workload";
 import { effectiveAllocations, openChangeStatuses } from "./order-change-model";
 import { OrderChangePanel, ProductionAllocations, useOrderChanges } from "./order-change-panel";
 import { Page } from "./page";
@@ -421,6 +422,7 @@ type Quote = {
   duties_minor: number | null;
   other_minor: number | null;
   production_days: number;
+  proposed_ready_date?: string | null;
   transit_days: number | null;
   delivery_supported: boolean;
   method: "shipping" | "pickup";
@@ -429,6 +431,10 @@ type Quote = {
 };
 function QuoteEditor({
   id,
+  user,
+  business,
+  quantity,
+  product,
   draft,
   current,
   currency,
@@ -439,6 +445,10 @@ function QuoteEditor({
   acknowledged,
 }: {
   id: string;
+  user: string;
+  business: string;
+  quantity: number;
+  product: string | null;
   draft?: Terms;
   current?: Quote;
   currency: string;
@@ -515,6 +525,9 @@ function QuoteEditor({
       {staleBrief && (!managed || acknowledged) && <button className="outline" type="button" onClick={() => setBaseBrief(briefRevision)}>Use Current Brief with These Inputs</button>}
       {managed && !acknowledged && <p>Acknowledge the current brief before submitting a quote.</p>}
       <form className="journey-form" onSubmit={submit}>
+        <QuoteCapacity user={user} business={business} quantity={quantity} product={product} quote={current?.id}
+          initialGroup={typeof draft?.capacityGroup === "string" ? draft.capacityGroup : undefined}
+          initialDate={value("proposedReadyDate", current?.proposed_ready_date)} />
         <div className="journey-fields">
           <label>
             Currency code
@@ -661,6 +674,7 @@ function QuoteEditor({
 
 type Thread = {
   id: string;
+  business_id: string;
   rfq_id: string;
   invite_state: string;
   quote_state: string;
@@ -1150,6 +1164,10 @@ function ThreadDetail({
               brief && <QuoteEditor
                 key={latest?.id ?? id}
                 id={id}
+                user={user}
+                business={thread.business_id}
+                quantity={requirement.quantity}
+                product={requirement.product_id}
                 draft={details.data.draft}
                 current={latest}
                 currency={requirement.currency}
@@ -1189,6 +1207,7 @@ function ThreadDetail({
                     days · {quote.transit_days ?? "Pending"} transit days ·{" "}
                     {quote.method}
                   </p>
+                  {quote.proposed_ready_date && <p>Proposed ready date: <time dateTime={quote.proposed_ready_date}>{quote.proposed_ready_date}</time></p>}
                   <p>
                     Shipping {price(quote.shipping_minor, quote.currency)} · Tax{" "}
                     {price(quote.tax_minor, quote.currency)} · Duties{" "}
@@ -1467,7 +1486,7 @@ function Journey({ user, side }: { user: string; side: Side }) {
       let query = marketClient!
         .from("journey_threads")
         .select(
-          "id,rfq_id,invite_state,quote_state,latest_quote,sourcing_businesses(name),journey_rfqs!inner(title,specifications,source_order_id,custom,budget_minor,product_id,variant_id,quantity,unit,destination,deadline,currency,buyer_id,brief_managed)",
+          "id,business_id,rfq_id,invite_state,quote_state,latest_quote,sourcing_businesses(name),journey_rfqs!inner(title,specifications,source_order_id,custom,budget_minor,product_id,variant_id,quantity,unit,destination,deadline,currency,buyer_id,brief_managed)",
         )
         .order("updated_at", { ascending: false })
         .order("id")
@@ -1518,7 +1537,7 @@ function Journey({ user, side }: { user: string; side: Side }) {
       let query = marketClient!
         .from("journey_threads")
         .select(
-          "id,rfq_id,invite_state,quote_state,latest_quote,sourcing_businesses(name),journey_rfqs!inner(title,specifications,source_order_id,custom,budget_minor,product_id,variant_id,quantity,unit,destination,deadline,currency,buyer_id,brief_managed)",
+          "id,business_id,rfq_id,invite_state,quote_state,latest_quote,sourcing_businesses(name),journey_rfqs!inner(title,specifications,source_order_id,custom,budget_minor,product_id,variant_id,quantity,unit,destination,deadline,currency,buyer_id,brief_managed)",
         )
         .eq("id", chosen);
       query =

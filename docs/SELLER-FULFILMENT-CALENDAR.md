@@ -1,5 +1,7 @@
 # Seller fulfilment calendar
 
+For weekly production limits and quote availability, open [Workload & Capacity](SELLER-WORKLOAD.md).
+
 In a connected marketplace, open Seller Studio and select **Calendar**. The active business selection also applies to this view. Today and week group commitments by calendar date. Weeks start Monday. Overdue shows unfinished confirmed commitments after their date or pickup window. The browser timezone is displayed and used for timestamps. SQL dates retain their calendar day. Undated open work appears under **Needs scheduling**.
 
 Readiness uses open specification allocations, then the latest production estimate or original ready date where an allocation has no revised schedule. Packed units are removed from the outstanding production quantities. Batch dispatch uses the current proposal or its matching approval. Superseded proposals are ignored. Unapproved dispatch and replacement proposals are informational. A pickup keeps its agreed start, end and location, and shows whether it has been marked ready or collected. Legacy handoffs and replacements use their recorded dates and states.

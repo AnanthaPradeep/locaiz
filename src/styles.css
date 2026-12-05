@@ -1314,6 +1314,16 @@ progress {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: 0.75rem;
 }
+.workload-planning {
+  min-inline-size: 0;
+}
+.workload-summary {
+  margin: 0;
+}
+.workload-summary dd {
+  margin: var(--space-2xs, 0.25rem) 0 0;
+  font-weight: 700;
+}
 .calendar-entry {
   display: grid;
   align-content: start;
