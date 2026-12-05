@@ -10,7 +10,8 @@ insert into public.journey_quote_revisions(id,thread_id,revision,currency,unit_m
 insert into public.journey_orders(id,thread_id,quote_id,buyer_id,business_id,terms)
  select '89000000-0000-4000-8000-000000000004','89000000-0000-4000-8000-000000000002',
  '89000000-0000-4000-8000-000000000003',id,'30000000-0000-4000-8000-000000000010',
- '{"requirement":{"quantity":100,"unit":"units","specifications":"12 cm handles"},"quote":{"currency":"INR","method":"shipping"},"totalMinor":100000}'
+ jsonb_build_object('requirement',jsonb_build_object('quantity',100,'unit','units','specifications','12 cm handles','deadline',current_date+9),
+   'quote',jsonb_build_object('currency','INR','method','shipping','transit_days',2),'totalMinor',100000)
  from auth.users where email='buyer-a@stock.example.com';
 
 select set_config('batch.thread','89000000-0000-4000-8000-000000000002',true);
@@ -80,6 +81,7 @@ begin
     select id into schedule_proposal from public.journey_order_change_proposals where request_id=schedule_request and revision=1;
     input:=base||jsonb_build_object('requestKey',gen_random_uuid(),'request',schedule_request,'proposal',schedule_proposal,'revision',1);
     perform set_config('request.jwt.claim.sub',current_setting('batch.other'),true);
+    if public.buyer_delivery_plans(null,order_key)<>'[]'::jsonb then raise exception 'Other buyer could read delivery plan'; end if;
     begin
       perform public.journey_order_change('accept',input);
       raise exception 'Other buyer accepted a private schedule';
@@ -97,6 +99,11 @@ begin
     input:=input||jsonb_build_object('requestKey',gen_random_uuid(),'proposal',schedule_proposal,'revision',2);
     accepted:=public.journey_order_change('accept',input);
     if public.journey_order_change('accept',input)<>accepted then raise exception 'Acceptance replay created a new amendment'; end if;
+    if (select count(*) from public.journey_events where thread_id=thread and kind='Delivery deadline risk'
+      and (delivery_risk->>'quantity')::int=20)<>1 then raise exception 'Expected a single alert for the delayed 20 units'; end if;
+    if not exists(select 1 from jsonb_array_elements(public.buyer_delivery_plans(null,order_key)->0->'rows') row_data
+      where row_data->>'risk'='risk' and (row_data->>'first_unit')::int=81 and (row_data->>'eta')::date=current_date+14)
+      then raise exception 'Expected accepted schedule to change the 20-unit arrival estimate'; end if;
     if not exists(select 1 from public.journey_order_amendments where id=accepted and first_unit=81 and last_unit=100
       and effective_quantity=100 and schedule_only and cost_delta_minor=0 and specification='' and ready_date=current_date+12)
       then raise exception 'Accepted schedule did not preserve the agreed terms'; end if;

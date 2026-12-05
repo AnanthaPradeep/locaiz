@@ -10,6 +10,8 @@ Selected quotes require a [seller-only capacity review](QUOTE-CAPACITY-REVIEW.md
 
 Makers can [propose a new agreed ready date](MAKER-SCHEDULE-CHANGE.md) for an unfinished allocation after order confirmation. Buyer acceptance updates Calendar and Workload.
 
+Connected buyers can review [Delivery Plan and deadline alerts](BUYER-DELIVERY-PLAN.md) for current obligations and proposed schedule changes.
+
 ## Recently viewed products
 
 Home presents up to eight locally viewed Shop products and a Clear history action. See [Recently viewed products](RECENTLY-VIEWED-PRODUCTS.md).

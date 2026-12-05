@@ -78,6 +78,8 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
   await page.getByRole("link", { name: "New sourcing project" }).click();
   await page.getByLabel("Project name").fill("Connected basket project");
   await fillBrief(page);
+  const requiredBy = new Date(Date.now()+17*86400000).toISOString().slice(0,10);
+  await page.getByLabel("Required by", {exact:true}).fill(requiredBy);
   await page.getByLabel("Journey Browser Supplier").check();
   await page.getByLabel("Regional Browser Maker").check();
   await page.getByRole("button", { name: "Save project draft" }).click();
@@ -372,6 +374,8 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     const schedule = page.getByRole("article", {name:"Maker schedule change"});
     await expect(schedule).toContainText("Batch 1 · Units 1–60");
     await schedule.getByRole("button", {name:"Review Schedule Change"}).click();
+    const impact = schedule.getByRole("region",{name:"Delivery Deadline Impact"});
+    await expect(impact).toContainText("40 units past your delivery deadline");
     for (const width of [390,1440]) {
       await page.setViewportSize({width,height:900});
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -379,6 +383,26 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     }
     await schedule.getByRole("button", {name:"Accept New Schedule"}).click();
     await expect(allocation).toContainText(newReady);
+    const deliveryTab = await page.context().newPage();
+    try {
+      await deliveryTab.goto(new URL("/#/account/notifications",page.url()).href);
+      const alerts = deliveryTab.getByRole("region",{name:"Delivery deadline alerts"});
+      const alert = alerts.getByRole("link",{name:/Delivery deadline risk · Handmade basket sourcing/});
+      await expect(alert).toHaveCount(1);
+      await deliveryTab.reload();
+      await expect(alert).toHaveCount(1);
+      await alert.click();
+      const plan = deliveryTab.getByRole("region",{name:"Buyer delivery plan"});
+      await expect(plan).toContainText("40 outstanding units at deadline risk");
+      await expect(plan).toContainText("Buyer deadline "+requiredBy);
+      for (const width of [390,1440]) {
+        await deliveryTab.setViewportSize({width,height:900});
+        await expect.poll(()=>deliveryTab.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+        await plan.screenshot({path:testInfo.outputPath("project-decision-delivery-plan-"+width+".png"),style:".mobile-nav{visibility:hidden}"});
+      }
+    } finally {
+      await deliveryTab.close();
+    }
     await page.goBack();
     await expect(buyerRow).toHaveCount(1);
     await page.setViewportSize({ width: 390, height: 900 });

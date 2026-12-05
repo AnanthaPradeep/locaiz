@@ -25,6 +25,7 @@ import { BatchDelivery, batchProgress, batchStatus, useDeliveryBatches } from ".
 import { orderActions } from "./order-attention";
 import { QuoteCapacity } from "./seller-workload";
 import { QuoteCapacityReview } from "./quote-capacity-review";
+import { deliveryPlanHref } from "./delivery-forecast";
 import { effectiveAllocations, openChangeStatuses } from "./order-change-model";
 import { OrderChangePanel, ProductionAllocations, useOrderChanges } from "./order-change-panel";
 import { Page } from "./page";
@@ -1382,6 +1383,7 @@ function ThreadDetail({
                 originalQuantity={originalQuantity} originalSpecification={originalSpecification} originalReady={order.original_ready_date}
                 currency={order.terms.quote.currency} originalMinor={order.terms.totalMinor}
                 order={order.id} title={requirement.title} maker={thread.sourcing_businesses?.name} method={order.terms.quote.method}
+                deadline={order.terms.requirement?.deadline ?? null} transitDays={order.terms.quote.transit_days ?? null}
                 batches={batches} hasHandoff={!!handoff || !batchQuery.isSuccess}
                 progress={production[0]} requests={orderChanges.data.requests} amendments={amendments} />}
               {order.terms.approvedSample && (
@@ -1391,6 +1393,7 @@ function ThreadDetail({
                 </section>
               )}
               <p>{order.terms.estimatedDate && <>Expected by {order.terms.estimatedDate} ? </>}Payment status unrecorded</p>
+              {side === "buyer" && <Link to={deliveryPlanHref+"&order="+order.id}>View Delivery Plan</Link>}
               {side === "buyer" && order.status === "completed" && <ReviewPurchase order={order.id} product={Boolean(requirement.product_id)} />}
               {side === "buyer" && order.status === "completed" && (
                 <div className="journey-stack">

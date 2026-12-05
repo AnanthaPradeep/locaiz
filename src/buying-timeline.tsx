@@ -5,6 +5,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { OrderAttentionList } from "./order-attention-list";
+import { BuyerDeliveryPlan, type DeliveryAlert } from "./buyer-delivery-plan";
+import { deliveryPlanHref } from "./delivery-forecast";
 import { AccountForm, useMarketSession } from "./market-account";
 import { marketClient } from "./market-foundation";
 import { Page } from "./page";
@@ -61,7 +63,7 @@ async function connectedEntries(user: string) {
       .limit(50),
     marketClient!
       .from("journey_events")
-      .select("id,thread_id,kind,created_at")
+      .select("id,thread_id,kind,created_at,delivery_risk")
       .or("recipient_side.eq.buyer,actor.eq." + user)
       .order("id", { ascending: false })
       .limit(50),
@@ -187,8 +189,11 @@ async function connectedEntries(user: string) {
         id: "event-" + row.id,
         title: row.kind,
         date: row.created_at,
-        href: "/account/journey?thread=" + row.thread_id + (/schedule/i.test(row.kind) ? "&focus=order-schedule-change" : ""),
-        kind: row.kind.startsWith("Batch ") ? "Delivery" : row.kind.startsWith("Order ") || /schedule/i.test(row.kind) ? "Orders" : "Messages",
+        href: row.delivery_risk ? deliveryPlanHref + "&order=" + (row.delivery_risk as DeliveryAlert).order :
+          "/account/journey?thread=" + row.thread_id + (/schedule/i.test(row.kind) ? "&focus=order-schedule-change" : ""),
+        description: row.delivery_risk ? (row.delivery_risk as DeliveryAlert).quantity + " units may miss your deadline of " +
+          (row.delivery_risk as DeliveryAlert).deadline : undefined,
+        kind: row.delivery_risk || row.kind.startsWith("Batch ") ? "Delivery" : row.kind.startsWith("Order ") || /schedule/i.test(row.kind) ? "Orders" : "Messages",
       })),
     ...orders.data!.map((row): Entry => ({
       id: "order-" + row.id,
@@ -341,6 +346,7 @@ export default function BuyingTimeline() {
   const showMakers = params.get("view") === "makers";
   const showProjects = params.get("view") === "projects";
   const showOrders = params.get("view") === "orders";
+  const showDeliveryPlan = params.get("view") === "delivery-plan";
   const [kind, setKind] = useState("");
   const [count, setCount] = useState(20);
   const saved = useDemo((state) => state.savedSearches);
@@ -348,10 +354,17 @@ export default function BuyingTimeline() {
   const user = session?.user.id;
   const connected = useQuery({
     queryKey: ["market", "buying-timeline", user],
-    enabled: Boolean(user) && !showDesigns && !showMakers && !showProjects && !showOrders,
+    enabled: Boolean(user) && !showDesigns && !showMakers && !showProjects && !showOrders && !showDeliveryPlan,
     queryFn: () => connectedEntries(user!),
     refetchInterval: 15000,
   });
+  if (showDeliveryPlan) return <Page title="Delivery Plan">
+    <Link to="/account/buying-journey">Back to My Buying Journey</Link>
+    {!marketClient && <p>Delivery Plan is available in the connected buyer workspace. <Link to="/shop">Browse the demo catalogue</Link>.</p>}
+    {marketClient && session === undefined && <p role="status">Loading your account</p>}
+    {marketClient && session === null && <AccountForm />}
+    {user && <BuyerDeliveryPlan key={user} user={user} />}
+  </Page>;
   if (showOrders) {
     return <Page title="My Orders">
       <Link to="/account/buying-journey">Back to My Buying Journey</Link>
@@ -365,6 +378,7 @@ export default function BuyingTimeline() {
     return (
       <Page title="Sourcing Projects" intro="Plan one requirement, shortlist makers and follow their replies.">
         <Link to="/account/buying-journey">Back to My Buying Journey</Link>
+        <Link to={deliveryPlanHref}>Delivery Plan</Link>
         {(!marketClient || user) && <SourcingProjectWorkspace key={user ?? "demo"} user={user} />}
         {marketClient && session === undefined && <p role="status">Loading your account</p>}
         {marketClient && session === null && <AccountForm />}
@@ -420,6 +434,7 @@ export default function BuyingTimeline() {
     >
       <nav className="panel-nav" aria-label="Buying activity">
         <Link to="/account/buying-journey?view=orders">Orders</Link>
+        <Link to={deliveryPlanHref}>Delivery Plan</Link>
         {links.map(([label, href]) => (
           <Link key={href} to={href}>
             {t(label)}

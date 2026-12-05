@@ -5,6 +5,7 @@ import { useMarketMutation } from "./market-account";
 import { formatMinor } from "./sourcing/catalog";
 import { batchStatus, type DeliveryBatch } from "./batch-delivery";
 import { daysLate } from "./fulfilment-calendar";
+import { scheduleDeliveryImpact } from "./delivery-forecast";
 import { changeEligible, changeStatuses, changeTypes, effectiveAllocations, openChangeStatuses, proposalSchema,
   proposalStale, requestSchema, type ChangeProposal, type ChangeRequest, type ChangeRequestInput, type MakerScheduleRange, type OrderAmendment } from "./order-change-model";
 import type { ProductionUpdate } from "./production-tracker";
@@ -43,6 +44,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 type Context = {
   thread: string; side: "buyer" | "seller"; status: string;
   order: string; title: string; maker?: string; batches: DeliveryBatch[]; method: "shipping" | "pickup";
+  deadline: string | null; transitDays: number | null;
   quantity: number; originalQuantity: number; originalSpecification: string; originalReady: string | null;
   currency: string; originalMinor?: number; hasHandoff: boolean; progress?: ProductionUpdate;
   amendments: OrderAmendment[]; requests: ChangeRequest[];
@@ -260,6 +262,7 @@ function MakerScheduleCard({request,context,eligible}: {request: ChangeRequest; 
     {open && eligible && context.side==="seller" && <MakerScheduleForm context={context} request={request} />}
     {onReview && <button type="button" className="outline" onClick={() => setAccepting(latest.id)}>Review Schedule Change</button>}
     {onReview && accepting===latest.id && <div className="actions">
+      {latest.schedule && <DeadlineImpact context={context} proposal={latest} />}
       <button type="button" className="button" disabled={mutation.pending} onClick={() => run("accept")}>Accept New Schedule</button>
       <button type="button" className="outline" onClick={() => setAccepting(undefined)}>Back to Proposal</button>
     </div>}
@@ -276,6 +279,20 @@ function MakerScheduleCard({request,context,eligible}: {request: ChangeRequest; 
     </form>}
     {mutation.feedback}
   </article>;
+}
+
+function DeadlineImpact({context,proposal}: {context: Context; proposal: ChangeProposal}) {
+  const impact = scheduleDeliveryImpact(context.method,proposal.schedule!.readyDate,proposal.ready_date,context.transitDays,context.deadline);
+  return <section aria-label="Delivery Deadline Impact" className="record market-stack delivery-deadline-impact">
+    <h5>Delivery Deadline Impact</h5>
+    <p>{proposal.affected_quantity} affected units · {impact.deadline ? "Buyer deadline "+impact.deadline : "Buyer deadline not set."}</p>
+    <p>Agreed ready {proposal.schedule!.readyDate} · Proposed ready {proposal.ready_date}</p>
+    {context.method==="pickup" ? <p>Pickup date not confirmed for the affected units. Collection requires a separate agreed window.</p> :
+      impact.current && impact.proposed ? <p>Quoted transit {context.transitDays} calendar days · Current estimated arrival {impact.current}
+        {" · "}Proposed estimated arrival {impact.proposed}</p> : <p>Delivery date not confirmed. Quoted transit is unavailable.</p>}
+    {!!impact.daysLate && <p><strong>Accepting this proposal may move {proposal.affected_quantity} units past your delivery deadline.</strong></p>}
+    <button type="button" className="outline" onClick={() => document.getElementById("journey-message-body")?.focus()}>Discuss Partial Delivery</button>
+  </section>;
 }
 
 function ChangeCard({ request, context, eligible, remaining }: { request: ChangeRequest; context: Context; eligible: boolean; remaining: number }) {
