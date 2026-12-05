@@ -57,7 +57,7 @@ export function OrderChangePanel(context: Context) {
   const open = requests.find(({ status }) => openChangeStatuses.includes(status));
   return <section className="record journey-stack" aria-label="Order changes" id="order-schedule-change" tabIndex={-1}>
     <h4>Order changes</h4>
-    <p>Effective quantity {quantity} · Completed {completed} · Packed {context.batches.reduce((total, batch) => total + batch.last_unit - batch.first_unit + 1, 0)}</p>
+    <p>Effective quantity {quantity} · Completed {completed} · Eligible for change {eligible ? remaining : 0} · Packed {context.batches.reduce((total, batch) => total + batch.last_unit - batch.first_unit + 1, 0)}</p>
     <details><summary>Original agreed terms</summary>
       <p>Quantity {originalQuantity} · Original readiness {originalReady ?? "Unrecorded"} · {originalMinor == null ? currency : formatMinor(originalMinor, currency)}</p>
       <p className="journey-message">{originalSpecification || "No written specification."}</p>
