@@ -799,14 +799,17 @@ label > select {
   .pdp-layout[data-scroll-purchase="true"] .pdp-information {
     min-height: 0;
     overflow-y: auto;
-    scrollbar-gutter: stable;
     padding: 3px 8px 3px 3px;
   }
   .pdp-layout[data-scroll-purchase="true"] .pdp-information > * {
     flex: none;
   }
   .pdp-details-scroll, .pdp-layout[data-scroll-purchase="true"] .pdp-information {
-    scrollbar-width: thin;
+    scrollbar-width: none;
+  }
+  .pdp-details-scroll::-webkit-scrollbar,
+  .pdp-layout[data-scroll-purchase="true"] .pdp-information::-webkit-scrollbar {
+    display: none;
   }
   .pdp-layout[data-bounded="true"] .pdp-photo-stack .detail-image {
     max-height: calc(var(--pdp-gallery-limit) - 84px);

@@ -15,6 +15,11 @@ test("PDP aligns desktop panels and adapts scrolling to short and mobile screens
   await details.press("PageDown");
   await expect.poll(()=>details.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
   expect(await gallery.boundingBox()).toEqual(before);
+  await expect(details).toHaveCSS("scrollbar-width", "none");
+  await details.press("End");
+  await expect.poll(()=>details.evaluate(element=>
+    element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(1);
+  await expect(details.getByRole("link",{name:"Compare products"})).toBeInViewport();
   await details.evaluate((element)=>element.scrollTop=0);
   await details.blur();
   await expect(main.getByRole("button",{name:"Add to cart",exact:true}).first()).toBeVisible();
@@ -31,6 +36,9 @@ test("PDP aligns desktop panels and adapts scrolling to short and mobile screens
       await right.focus();
       await right.press("PageDown");
       await expect.poll(()=>right.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
+      await expect(right).toHaveCSS("scrollbar-width", "none");
+      await right.press("End");
+      await expect(right.getByRole("link",{name:"Compare products"})).toBeInViewport();
       const gap = await page.locator(".pdp-layout").evaluate(element=>
         element.getBoundingClientRect().bottom - element.querySelector(".pdp-gallery")!.getBoundingClientRect().bottom);
       expect(gap).toBeLessThan(40);
