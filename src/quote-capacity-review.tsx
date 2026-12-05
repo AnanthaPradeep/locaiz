@@ -13,7 +13,10 @@ const dateFormat = new Intl.DateTimeFormat(undefined, {dateStyle: "medium", time
 const showDate = (date: string) => dateFormat.format(new Date(date + "T00:00:00Z"));
 
 export function QuoteCapacityReview({user, thread, quote, seller, commercialTerms, onRevise}: {
-  user: string; thread: string; quote: string; seller?: string; commercialTerms: string; onRevise: () => void;
+  user: string; thread: string; quote: string; seller?: string;
+  commercialTerms: {price: string; moq: number; productionDays: number; method: string;
+    transitDays: number | null; expiresAt: string; briefVersion?: number};
+  onRevise: () => void;
 }) {
   const cache = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -89,13 +92,20 @@ export function QuoteCapacityReview({user, thread, quote, seller, commercialTerm
       {message && <p role="alert">{message}</p>}
       {current && !review.isError && <>
         <p>{seller && seller + " · "}{current.name} · Quote revision {current.revision}</p>
-        <p>{current.quantity} {current.quantityUnit} · {commercialTerms}</p>
+        <p>{current.quantity} {current.quantityUnit} requested · {commercialTerms.price} per unit · Minimum order {commercialTerms.moq}</p>
+        <p>{commercialTerms.productionDays} production days · {commercialTerms.method === "pickup" ? "Pickup" : "Shipping"}
+          {commercialTerms.method === "shipping" && commercialTerms.transitDays !== null && ` · ${commercialTerms.transitDays} transit days`}</p>
+        <p>Quote valid until {new Date(commercialTerms.expiresAt).toLocaleString()}
+          {commercialTerms.briefVersion !== undefined && ` · Brief version ${commercialTerms.briefVersion}`}</p>
         <p>{current.readyDate ? "Proposed ready date " + showDate(current.readyDate) : "Proposed ready date not specified."}</p>
         <h5>Current Weekly Capacity</h5>
         {!current.groupName && <p>Production group not configured.</p>}
         {current.groupName && <p>{current.groupName}{!current.active && " · Inactive group"}</p>}
         {current.week && <p>{showDate(current.week)} – {showDate(shiftDate(current.week, 6))}</p>}
-        {current.groupName && current.week && <p>Confirmed pending: {current.pending} {current.unit}</p>}
+        {current.groupName && current.week && <>
+          <p>Confirmed pending: {current.pending} {current.unit}</p>
+          <p>Projected workload if ordered: {current.pending + current.quantity} {current.unit}</p>
+        </>}
         {current.capacity === null ? <p>Capacity not set for this review.</p> : <>
           <p>Weekly capacity: {current.capacity} {current.unit}</p>
           <p>{current.available} {current.unit} available{current.incomplete && " based on classified and scheduled work"}</p>

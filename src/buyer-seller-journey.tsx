@@ -1271,7 +1271,9 @@ function ThreadDetail({
                   thread.quote_state === "selected" &&
                   <QuoteCapacityReview key={latest.id} user={user} thread={id} quote={latest.id}
                     seller={thread.sourcing_businesses?.name}
-                    commercialTerms={`${price(agreedUnit ?? latest.unit_minor, latest.currency)} per unit · ${latest.production_days} production days · ${latest.method}`}
+                    commercialTerms={{price: price(agreedUnit ?? latest.unit_minor, latest.currency) + " " + latest.currency,
+                      moq: latest.moq, productionDays: latest.production_days, method: latest.method,
+                      transitDays: latest.transit_days, expiresAt: latest.expires_at, briefVersion: brief?.version}}
                     onRevise={() => {
                       if (!quoteEditor.current) return;
                       quoteEditor.current.open = true;
