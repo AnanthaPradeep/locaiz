@@ -24,13 +24,13 @@ declare
   order_key uuid;
 begin
   insert into public.journey_rfqs(buyer_id,submission,title,specifications,quantity,unit,destination,currency)
-    values (buyer,gen_random_uuid(),'CI Confirmed Basket Order','Natural weave',65,'baskets','Chennai','INR') returning id into rfq;
+    values (buyer,gen_random_uuid(),'CI Confirmed Basket Order','Natural weave',65,'units','Chennai','INR') returning id into rfq;
   insert into public.journey_threads(rfq_id,business_id,invite_state)
     values (rfq,business,'accepted') returning id into thread;
   insert into public.journey_quote_revisions(thread_id,revision,currency,unit_minor,moq,production_days,delivery_supported,method,custom_terms,expires_at,created_by)
     values (thread,1,'INR',1500,1,5,true,'shipping','',now()+interval '5 days',seller) returning id into quote_key;
   insert into public.journey_orders(thread_id,quote_id,buyer_id,business_id,terms,status)
-    values (thread,quote_key,buyer,business,'{"requirement":{"title":"CI Confirmed Basket Order","quantity":65,"unit":"baskets"},"quote":{"method":"shipping"}}','preparing') returning id into order_key;
+    values (thread,quote_key,buyer,business,'{"requirement":{"title":"CI Confirmed Basket Order","quantity":65,"unit":"units"},"quote":{"method":"shipping"}}','preparing') returning id into order_key;
   insert into public.journey_production_updates(order_id,revision,request_key,stage,completed_quantity,ready_date)
     values (order_key,1,gen_random_uuid(),'making',20,current_date);
   insert into public.journey_delivery_batches(order_id,batch_number,first_unit,last_unit,order_version,specification_version,schedule_version,specification,ready_date,note)
@@ -39,7 +39,7 @@ begin
     values (business,group_key,order_key,1,65);
 
   insert into public.journey_rfqs(buyer_id,submission,title,specifications,quantity,unit,destination,currency)
-    values (buyer,gen_random_uuid(),'CI Capacity Preview Enquiry','Natural weave',30,'baskets','Chennai','INR') returning id into rfq;
+    values (buyer,gen_random_uuid(),'CI Capacity Preview Enquiry','Natural weave',30,'units','Chennai','INR') returning id into rfq;
   insert into public.journey_threads(id,rfq_id,business_id,invite_state)
     values ('30000000-0000-4000-8000-000000000078',rfq,business,'accepted');
 end $$;
