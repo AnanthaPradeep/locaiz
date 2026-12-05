@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 export function PdpLayout({gallery, purchase, details}: {gallery:ReactNode; purchase:ReactNode; details:ReactNode}) {
   const layout = useRef<HTMLDivElement>(null);
@@ -33,7 +33,8 @@ export function PdpLayout({gallery, purchase, details}: {gallery:ReactNode; purc
       window.visualViewport?.removeEventListener("resize",update);
     };
   },[]);
-  return <div ref={layout} className="pdp-layout" data-bounded={!!height} style={height ? {height} : undefined}>
+  return <div ref={layout} className="pdp-layout" data-bounded={!!height}
+    style={height ? {height,"--pdp-height":height+"px"} as CSSProperties : undefined}>
     <div className="pdp-gallery">{gallery}</div>
     <div className="pdp-information">
       <div ref={buying} className="pdp-purchase">{purchase}</div>
