@@ -25,10 +25,11 @@ export function recommendProducts(item:Listing,catalog:readonly Listing[],select
     if (price===undefined) return [];
     const sameUseCase=!!useCase?.ids.includes(candidate.id);
     const matches=Object.entries(item.specifications??{}).filter(([attribute,value])=>candidate.specifications?.[attribute]===value);
-    if (!sameUseCase && (candidate.category!==item.category || matches.length===0)) return [];
+    const useMatch=matches.find(([attribute])=>attribute!=="Material");
+    if (!sameUseCase && (candidate.category!==item.category || !useMatch)) return [];
     const proximity=Math.abs(price-selectedPrice)/Math.max(price,selectedPrice,1);
     const score=Number(!!sameUseCase)*100+matches.length*20+(1-proximity)*10+Number(!!candidate.image);
-    return [{item:candidate,score,reason:sameUseCase ? useCase!.reason : "Matching "+matches[0][0].toLowerCase()+" · "+matches[0][1]}];
+    return [{item:candidate,score,reason:sameUseCase ? useCase!.reason : "Matching "+useMatch![0].toLowerCase()+" · "+useMatch![1]}];
   }).sort((a,b)=>b.score-a.score||a.item.id.localeCompare(b.item.id)).filter(({item:product})=>{
     if (used.has(product.id)) return false;
     used.add(product.id);

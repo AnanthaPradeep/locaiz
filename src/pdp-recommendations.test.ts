@@ -7,7 +7,7 @@ describe("PDP discovery",()=>{
     const source=product("studio-headphones");
     const result=recommendProducts(source,products,4999,[source,product("audio-pads"),product("wireless-earbuds"),product("globe-lamp")]);
     expect(result.worksWith.map(({item})=>item.id)).toEqual(["audio-pads"]);
-    expect(result.similar.map(({item})=>item.id)).toContain("wireless-earbuds");
+    expect(result.similar.map(({item})=>item.id)).toEqual(["wireless-earbuds"]);
     expect(result.viewed.map(({id})=>id)).toEqual(["globe-lamp"]);
     expect(recommendProducts(product("audio-pads"),products,699,[]).worksWith).toEqual([]);
   });
