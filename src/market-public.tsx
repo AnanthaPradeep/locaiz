@@ -1,4 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { PdpLayout } from "./pdp-layout";
 import { FulfilmentDetails } from "./fulfilment-details";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { findRegionalCraft, regionalDirectoryHref, regionalRequestHref } from "./regional-crafts";
@@ -140,6 +142,38 @@ type PublicProduct = {
   sourcing_variants: { id: string; name: string }[];
   sourcing_categories: { name: string };
 };
+function PublishedGallery({item}: {item:PublicProduct}) {
+  const [index,setIndex]=useState(0);
+  const [failed,setFailed]=useState("");
+  const image=item.market_media[index];
+  const media=useQuery({
+    queryKey:["market","public-media",image?.object_name],
+    queryFn:()=>signMarketFile(image.object_name),
+    staleTime:30000,retry:false,enabled:!!image,
+  });
+  const src=media.data===failed ? undefined : media.data;
+  const alt=image?.alt_text || item.name;
+  function move(step:number) {
+    const count=item.market_media.length;
+    setIndex((value)=>(value+step+count)%count);
+  }
+  return <div className="pdp-photo-stack">
+    {src ? <Dialog.Root>
+      <Dialog.Trigger className="commerce-gallery-trigger" aria-label="Enlarge product image">
+        <img className="detail-image" src={src} alt={alt} width={600} height={450} onError={()=>setFailed(src)} />
+      </Dialog.Trigger>
+      <Dialog.Portal><Dialog.Overlay className="overlay" /><Dialog.Content className="dialog commerce-gallery">
+        <Dialog.Title>{item.name}</Dialog.Title><Dialog.Description>Enlarged product image</Dialog.Description>
+        <img src={src} alt={alt} onError={()=>setFailed(src)} /><Dialog.Close className="outline">Close image</Dialog.Close>
+      </Dialog.Content></Dialog.Portal>
+    </Dialog.Root> : <div className="record pdp-image-placeholder" role="status">{image && media.isPending ? "Loading product image" : "Product image unavailable"}</div>}
+    {item.market_media.length>1 && <div className="actions">
+      <button className="outline" type="button" onClick={()=>move(-1)} aria-label="Previous gallery image">‹</button>
+      <span>Image {index+1} of {item.market_media.length}</span>
+      <button className="outline" type="button" onClick={()=>move(1)} aria-label="Next gallery image">›</button>
+    </div>}
+  </div>;
+}
 export function PublishedProduct({ id }: { id: string }) {
   const viewer = useMarketSession()?.user.id;
   const product = useQuery({
@@ -183,32 +217,32 @@ export function PublishedProduct({ id }: { id: string }) {
       </Page>
     );
   const item = product.data;
-  if (!item || !offers.data?.total)
+  if (!item)
     return (
       <Page title="Product unavailable">
         <Link to="/shop">Back to Shop</Link>
       </Page>
     );
   return (
-    <Page title={item.name} intro={item.description}>
-      <div className="market-stack">
-        <p>{item.sourcing_categories?.name}</p>
+    <Page title={item.name} customHeading>
+      <Link className="text-link" to="/shop">Back to Shop</Link>
+      <PdpLayout gallery={<PublishedGallery key={item.id} item={item} />}
+        purchase={<div className="pdp-purchase-controls">
+        <span className="eyebrow">{item.sourcing_categories?.name}</span>
+        <h1>{item.name}</h1>
+        <p>Confirm price and availability with the supplier.</p>
         {item.owner_business_id && (
           <Link className="outline" to={"/supplier/" + item.owner_business_id}>
             Supplier Trust Passport
           </Link>
         )}
         {item.owner_business_id && <Link className="outline" to={"/account/journey?" + new URLSearchParams({supplier:item.owner_business_id,product:item.id})}>Start product enquiry</Link>}
-        <div className="market-grid">
-          {item.market_media.map((media) => (
-            <Media
-              key={media.object_name}
-              path={media.object_name}
-              alt={media.alt_text}
-            />
-          ))}
-        </div>
-        <h2>Variants and offers</h2>
+        </div>}
+        details={<>
+        {item.description && <section className="record"><h2>Description</h2><p>{item.description}</p></section>}
+        <h2>Choose how to buy</h2>
+        {offers.isError && <button type="button" className="outline" onClick={()=>void offers.refetch()}>Retry offers</button>}
+        {offers.isSuccess && !offers.data.total && <p>No published offers are available for this product.</p>}
         {offers.data?.items.map((offer) => (
           <article className="record" key={offer.id}>
             <h3>
@@ -232,8 +266,8 @@ export function PublishedProduct({ id }: { id: string }) {
             )}
           </article>
         ))}
-        {item.owner_business_id && <PublicReviews business={item.owner_business_id} product={item.id} />}
-      </div>
+        </>} />
+      {item.owner_business_id && <PublicReviews business={item.owner_business_id} product={item.id} />}
     </Page>
   );
 }

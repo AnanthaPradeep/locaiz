@@ -6,6 +6,7 @@ import { places, formatMinor, placeName } from "./sourcing/catalog";
 import { useDemo } from "./store";
 import { pilotId, stockEnabled, stockPath } from "./stock/config";
 import { SavedSearchButton } from "./saved-search-ui";
+import { FulfilmentDetails } from "./fulfilment-details";
 import {
   connectIntent,
   intentParams,
@@ -181,11 +182,17 @@ export function PdpBuyingOptions({
   variantId,
   label,
   quantity,
+  retailAvailable,
+  nearbyProduct,
+  canSource,
 }: {
   item: Listing;
   variantId: string;
   label: string;
   quantity: number;
+  retailAvailable: boolean;
+  nearbyProduct: boolean;
+  canSource: boolean;
 }) {
   const [params] = useSearchParams();
   const intent = productIntent(
@@ -199,17 +206,29 @@ export function PdpBuyingOptions({
   );
   const link = intentParams(intent);
   link.set("find", "1");
+  const pickup = pickupUrl(item,label,intent);
+  const demoPickup = !stockEnabled && nearbyProduct ? stockPath(item.id,label,{quantity:intent.quantity,pickup:intent.pickupDate,note:intent.notes}) : undefined;
   return (
     <section className="record find-stack" aria-label="Buying options">
-      <h2>Buying options</h2>
+      <h2>Choose how to buy</h2>
       <p>
         {label} / {intent.quantity ?? 1} {intent.unit}
       </p>
+      {retailAvailable && <div className="market-stack">
+        <h3>Delivery</h3>
+        <FulfilmentDetails />
+        <Link to="/account/cart">View cart</Link>
+      </div>}
+      {(pickup || demoPickup) && <div className="market-stack">
+        <h3>Nearby pickup</h3>
+        <p>Availability depends on seller confirmation. A stock check does not reserve units.</p>
+        <Link className="outline" to={(pickup ?? demoPickup)!}>Check Nearby Stock{demoPickup ? " · Demo Mode" : " · Nagercoil"}</Link>
+      </div>}
       <div className="actions">
         <Link className="outline" to={"/search?" + link}>
           Explore buying options
         </Link>
-        <Link to={connectIntent(intent)}>Request sourcing</Link>
+        {canSource && !item.quoteOnly && <Link to={connectIntent(intent)}>Source from a maker</Link>}
       </div>
     </section>
   );
