@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { PdpLayout } from "./pdp-layout";
+import { VariantRestock } from "./restock-alerts";
 import { FulfilmentDetails } from "./fulfilment-details";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { findRegionalCraft, regionalDirectoryHref, regionalRequestHref } from "./regional-crafts";
@@ -175,6 +176,7 @@ function PublishedGallery({item}: {item:PublicProduct}) {
   </div>;
 }
 export function PublishedProduct({ id }: { id: string }) {
+  const [params,setParams] = useSearchParams();
   const viewer = useMarketSession()?.user.id;
   const product = useQuery({
     queryKey: ["market", "public-product", id],
@@ -223,6 +225,7 @@ export function PublishedProduct({ id }: { id: string }) {
         <Link to="/shop">Back to Shop</Link>
       </Page>
     );
+  const variant = item.sourcing_variants.find(entry=>entry.id===params.get("sku")) ?? item.sourcing_variants[0];
   return (
     <Page title={item.name} customHeading>
       <Link className="text-link" to="/shop">Back to Shop</Link>
@@ -230,13 +233,27 @@ export function PublishedProduct({ id }: { id: string }) {
         purchase={<div className="pdp-purchase-controls">
         <span className="eyebrow">{item.sourcing_categories?.name}</span>
         <h1>{item.name}</h1>
-        <p>Confirm price and availability with the supplier.</p>
+        {variant ? <>
+          <label>Variant
+            <select value={variant.id} onChange={event=>{
+              const next = new URLSearchParams(params);
+              next.set("item",id);
+              next.set("sku",event.target.value);
+              next.delete("restocked");
+              setParams(next,{replace:true});
+            }}>
+              {item.sourcing_variants.map(entry=><option key={entry.id} value={entry.id}>{entry.name}</option>)}
+            </select>
+          </label>
+          <VariantRestock key={JSON.stringify([id,variant.id])} product={id} variant={variant.id} label={variant.name}
+            fromNotification={params.get("restocked")==="1"} />
+        </> : <p>Confirm price and availability with the supplier.</p>}
         {item.owner_business_id && (
           <Link className="outline" to={"/supplier/" + item.owner_business_id}>
             Supplier Trust Passport
           </Link>
         )}
-        {item.owner_business_id && <Link className="outline" to={"/account/journey?" + new URLSearchParams({supplier:item.owner_business_id,product:item.id})}>Start product enquiry</Link>}
+        {item.owner_business_id && <Link className="outline" to={"/account/journey?" + new URLSearchParams({supplier:item.owner_business_id,product:item.id,...(variant ? {variant:variant.id} : {})})}>Start product enquiry</Link>}
         </div>}
         details={<>
         {item.description && <section className="record"><h2>Description</h2><p>{item.description}</p></section>}

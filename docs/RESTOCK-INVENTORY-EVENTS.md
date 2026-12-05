@@ -1,0 +1,9 @@
+﻿# Restock inventory events
+
+The additive variant_restock_alerts migration installs an AFTER UPDATE trigger on market_inventory. Only an exact-SKU zero-to-positive quantity change invokes delivery. Inserts, same-state updates, unrelated variants, and ineligible offers do not deliver. A subscriber row transitions from active to notified and becomes the durable inbox record in the same transaction. It carries a server timestamp and separate read timestamp. Cancelling only updates an active row. Re-subscribing after a later stockout creates a fresh row. Catalogue deletion removes associated alerts through the variant foreign key. An unpublished product opens the existing unavailable screen.
+
+The subscribe RPC takes the inventory row lock before determining eligibility and creating a subscription. A partial unique index enforces one active record per account and variant. The seller update serializes on the same inventory row. Cancellation and delivery compete for the same active subscriber row. The operation that first changes that row determines the outcome. The notification survives browser closure and later quantity changes.
+
+Buyers receive only an availability category through the read RPC. Seller-only inventory policies remain in force. The subscription table grants authenticated SELECT with ownership RLS. Mutations use narrowly scoped functions with explicit grants and server-derived auth.uid(). Sellers cannot inspect buyer records. The inbox polls periodically while open and revalidates on navigation.
+
+Disposable CI seeds a dedicated retail listing and checks signed-in browser flow, concurrent subscription and stock writes, account isolation, cancellation, re-sold-out navigation and unsupported inventory. The public browser test covers demo persistence, handset layout and exact variant navigation.

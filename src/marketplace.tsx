@@ -2,6 +2,7 @@ import { useLocale } from "./i18n";
 import { marketClient } from "./market-foundation";
 import { useMarketSession } from "./market-account";
 import { ConnectedResults, PublishedProduct } from "./market-public";
+import { DemoRestockControls } from "./demo-restock";
 import { FindBuyingOptions, PdpBuyingOptions } from "./find-it";
 import { parseIntent } from "./buyer-intent";
 import { shopCategories } from "./demo-retail";
@@ -104,7 +105,8 @@ export default function Marketplace() {
     const item = findListings("", active?.id as Section, undefined, undefined, includeAlertSample).find(
       (entry) => entry.id === id && entry.section === section,
     );
-    return item ? <ListingDetail key={item.id} item={item} /> : <Missing />;
+    const linkedVariant = params.get("item") === id ? params.get("sku") : null;
+    return item ? <ListingDetail key={JSON.stringify([item.id,linkedVariant])} item={item} /> : <Missing />;
   }
   if (!search && !active) return <Missing />;
   if (section === "connect")
@@ -658,6 +660,7 @@ function ListingDetail({ item }: { item: Listing }) {
                     : "Save to wishlist"}
                 </button>
               </div>
+              {!marketClient && item.id==="globe-lamp" && variant.id==="gift" && <DemoRestockControls />}
               {!variant.stock && <div className="actions" aria-label="Out-of-stock options">
                 {variants.filter((entry)=>entry.stock>0).map((entry)=><button className="outline" type="button" key={entry.id} onClick={()=>selectVariant(entry.id)}>
                   Choose {entry.label}

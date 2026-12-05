@@ -21,3 +21,5 @@ Only defined database membership roles can act on a business. Sensitive evidence
 The migration and tenant-isolation SQL run with the existing disposable stock workflow. Connected browser tests use controlled accounts for registration, email verification, password recovery, seller product creation, image validation and approval. Standard browser tests check public Demo Mode. Cart, buyer enquiries, payment and live fulfilment continue on their existing flows.
 
 See [Supabase local Auth testing](https://supabase.com/docs/guides/auth/testing-auth-flows) and [Supabase RLS guidance](https://supabase.com/docs/guides/database/postgres/row-level-security).
+
+See [Variant restock alerts](VARIANT-RESTOCK-ALERTS.md) for exact-SKU alerts, connected eligibility, and the public demo simulation.

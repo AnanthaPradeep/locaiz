@@ -88,3 +88,5 @@ See [Sourcing brief revisions](docs/SOURCING-BRIEF-REVISIONS.md) for version his
 ### Post-confirmation order changes
 
 See [Post-confirmation order changes](docs/POST-CONFIRMATION-CHANGES.md) for scope, order history and data safeguards.
+
+[Variant restock alerts](docs/VARIANT-RESTOCK-ALERTS.md) covers the seller-managed inventory lifecycle and the public demo simulation.
