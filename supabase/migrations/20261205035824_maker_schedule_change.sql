@@ -159,6 +159,7 @@ declare
   ready date:=nullif(payload->>'readyDate','')::date;
   reason text:=btrim(coalesce(payload->>'reason',''));
   notes text:=btrim(coalesce(payload->>'notes',''));
+  impact text:=concat_ws(E'\n',reason,nullif(notes,''));
   completed integer;
   version_now integer;
   total integer;
@@ -197,7 +198,7 @@ begin
       select * into p from public.journey_order_change_proposals where request_id=r.id and request_key=retry;
       if found then
         if p.proposed_by<>actor or (p.schedule->>'first',p.schedule->>'last',p.ready_date,p.impact_notes)
-          is distinct from (low::text,high::text,ready,reason||case when notes='' then '' else E'\n'||notes end)
+          is distinct from (low::text,high::text,ready,impact)
           then raise exception 'Request key already used with different schedule terms'; end if;
         return p.id;
       end if;
@@ -233,8 +234,7 @@ begin
     if (payload->>'expectedProduction')::integer is distinct from coalesce(progress.revision,0)
       or (payload->>'expectedOrderVersion')::integer is distinct from version_now or payload->>'expectedOrderStatus' is distinct from o.status
       then raise exception 'Production or terms changed. Review the current eligible range.'; end if;
-    if char_length(reason) not between 3 and 1000 or char_length(notes)>1000
-      or char_length(reason)+char_length(notes)+case when notes='' then 0 else 1 end>1000
+    if char_length(reason)<3 or char_length(impact)>1000
       then raise exception 'Enter a delay reason and up to 1,000 total characters for the reason and notes'; end if;
   end if;
   if low is null or high is null or low>high or ready is null or ready not between current_date and date '9999-12-31'
@@ -266,7 +266,7 @@ begin
     insert into public.journey_order_change_proposals(request_id,request_key,revision,proposed_by,affected_quantity,
       specification,ready_date,cost_delta_minor,currency,charges,impact_notes,production_revision,completed_quantity,order_version,order_status,schedule)
     values(r.id,retry,coalesce(p.revision,0)+1,actor,high-low+1,'',ready,0,o.terms #>> '{quote,currency}','included',
-      reason||case when notes='' then '' else E'\n'||notes end,coalesce(progress.revision,0),completed,version_now,o.status,proposed)
+      impact,coalesce(progress.revision,0),completed,version_now,o.status,proposed)
     returning id into result;
     update public.journey_order_change_requests set status='proposal_received',updated_at=clock_timestamp() where id=r.id;
     event_name:=case when command='propose_schedule' then 'Maker proposed a schedule change' else 'Maker revised a schedule proposal' end;
