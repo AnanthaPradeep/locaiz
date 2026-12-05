@@ -34,9 +34,11 @@ function addOne(variant: RetailVariant) {
 export function ListingCard({
   item,
   quickView = false,
+  recommendation,
 }: {
   item: Listing;
   quickView?: boolean;
+  recommendation?: string;
 }) {
   const saved = useDemo((state) => state.liked.includes(item.id));
   const toggleLike = useDemo((state) => state.toggleLike);
@@ -59,6 +61,7 @@ export function ListingCard({
         {media?.illustrative && <span className="card-illustrative">Illustrative</span>}
       </div>
       <div className="card-copy">
+        {recommendation && <small>{recommendation}</small>}
         <small>{item.manufacturer ? "Demo manufacturer" : item.category}</small>
         <Link className="card-product-link" to={url}>
           <strong>{item.name}</strong>

@@ -1,5 +1,4 @@
 import { useLocale } from "./i18n";
-import { FulfilmentDetails } from "./fulfilment-details";
 import { marketClient } from "./market-foundation";
 import { useMarketSession } from "./market-account";
 import { ConnectedResults, PublishedProduct } from "./market-public";
@@ -31,7 +30,11 @@ import { useDemo } from "./store";
 import { Business, RequirementForm } from "./workspace";
 import { Missing, Page } from "./page";
 import { stockEnabled, stockPath } from "./stock/config";
-import { productSourcing, retailVariants, togetherListing } from "./product-commerce";
+import { availableCartUnits, productSourcing, retailVariants, togetherListing } from "./product-commerce";
+import { PdpLayout } from "./pdp-layout";
+import { recommendProducts } from "./pdp-recommendations";
+import { recentProducts } from "./recent-history";
+import { HomeCollection } from "./home-collection";
 import { suppliers, placeName, formatMinor } from "./sourcing/catalog";
 
 import { catalogueFilters, nonnegative } from "./catalogue-filters";
@@ -478,6 +481,8 @@ function ListingDetail({ item }: { item: Listing }) {
   const [message, setMessage] = useState("");
   const variants = retailVariants(item);
   const variant = variants.find((entry) => entry.id === option) ?? variants[0];
+  const shop = item.section === "shop";
+  const nearbyProduct = ["studio-headphones", "audio-pads"].includes(item.id);
   const photo = variant.photos[photoIndex];
   const [failedPhoto, setFailedPhoto] = useState<string>();
   const visiblePhoto = photo !== failedPhoto ? photo : undefined;
@@ -487,10 +492,18 @@ function ListingDetail({ item }: { item: Listing }) {
   }
   const price = item.section === "shop" ? variant.price : (item.price ?? 0);
   const cartKey = variant.cartKey;
-  const remainingCartQuantity = Math.max(0, variant.stock - (demo.cart[cartKey] ?? 0));
+  const remainingCartQuantity = availableCartUnits(variant, demo.cart);
   const validQuantity = Number.isInteger(quantity) && quantity >= 1 && quantity <= remainingCartQuantity;
   const { product: sourcingProduct, offers: supplierOffers } = productSourcing(item.id, variant.id);
   const togetherId = togetherListing(item.id, variant.id);
+  const recent = viewerReady ? recentProducts((viewer ? demo.recentByAccount[viewer] : demo.recent) ?? [],demo.includeAlertSample) : [];
+  const recommendations = shop ? recommendProducts(item,products,price,recent) : undefined;
+  function selectVariant(id: string) {
+    setOption(id);
+    setPhotoIndex(0);
+    setQuantity(1);
+    setMessage("");
+  }
   const isGroup = item.section === "together";
   const membership = demo.groups[item.id] ?? 0;
   const groupUnits = groupSeed + membership;
@@ -521,14 +534,8 @@ function ListingDetail({ item }: { item: Listing }) {
     );
     setMessage("Sample booking saved.");
   }
-  return (
-    <Page title={item.name} label={item.category} intro={item.detail}>
-      <Link className="text-link" to={`/${item.section}`}>
-        Back to {modules.find((module) => module.id === item.section)?.title}
-      </Link>
-      <div className="detail-grid">
-        {visiblePhoto ? (
-          <div>
+  const gallery = visiblePhoto ? (
+          <div className={shop ? "pdp-photo-stack" : undefined}>
             <Dialog.Root>
               <Dialog.Trigger className="commerce-gallery-trigger" aria-label="Enlarge product image"
                 onKeyDown={(event) => {
@@ -570,43 +577,41 @@ function ListingDetail({ item }: { item: Listing }) {
             </Dialog.Root>
             {variant.photos.length > 1 && (
               <div className="actions">
+                {shop && <button type="button" className="outline" onClick={() => movePhoto(-1)} aria-label="Previous gallery image">‹</button>}
                 {variant.photos.map((image, index) => (
                   <button key={image} className="outline" onClick={() => setPhotoIndex(index)} aria-pressed={photoIndex === index}>
                     <img className="commerce-thumbnail" src={asset(`images/${image}.webp`)} alt="" loading="lazy" />
                     <span>Photo {index + 1}</span>
                   </button>
                 ))}
+                {shop && <button type="button" className="outline" onClick={() => movePhoto(1)} aria-label="Next gallery image">›</button>}
               </div>
             )}
           </div>
         ) : (
-          <div className="feature">
+          <div className={shop ? "feature pdp-image-placeholder" : "feature"}>
             <span className="eyebrow">LOCAIZ DEMO</span>
-            <h2>{item.category}</h2>
+            <h2>{shop ? "Product image unavailable" : item.category}</h2>
             <p>
-              {item.section === "global"
+              {shop ? item.name : item.section === "global"
                 ? "Real city and industry context. Supplier offers use sample data."
                 : "Sample provider listing."}
             </p>
           </div>
-        )}
-        <div className="record detail-actions">
+        );
+  const purchase = <div className={shop ? "pdp-purchase-controls" : "record detail-actions"}>
+          {shop && <><span className="eyebrow">{item.category}</span><h1>{item.name}</h1></>}
           {item.section === "shop" && item.quoteOnly && <><h2>Request a quote</h2><Link className="button" to={`/connect?kind=Manufacturing&product=${encodeURIComponent(item.name)}`}>Request quotation</Link></>}
           {item.section === "shop" && !item.quoteOnly && (
             <>
               <h2>{money(price)}</h2>
-              <label>
+              <div className="pdp-purchase-fields"><label>
                 Variant
                 <select
-                  value={variant.label}
-                  onChange={(event) => {
-                    setOption(variants.find((entry) => entry.label === event.target.value)!.id);
-                    setPhotoIndex(0);
-                    setQuantity(1);
-                    setMessage("");
-                  }}
+                  value={variant.id}
+                  onChange={(event) => selectVariant(event.target.value)}
                 >
-                  {variants.map((entry) => <option key={entry.id}>{entry.label}</option>)}
+                  {variants.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
                 </select>
               </label>
               <label>
@@ -619,10 +624,13 @@ function ListingDetail({ item }: { item: Listing }) {
                   onChange={(event) => setQuantity(event.target.valueAsNumber)}
                 />
               </label>
+              </div>
               <p>SKU {variant.sku} · {variant.stock ? `${variant.stock} in demo stock` : "Out of demo stock"}</p>
               <p aria-live="polite">
                 {validQuantity
                   ? `Items subtotal: ${money(price * quantity)}`
+                  : !variant.stock
+                    ? "This variant is out of stock in the demo catalogue."
                   : remainingCartQuantity === 0
                     ? "No more units of this variant can be added."
                     : `Enter a quantity from 1 to ${remainingCartQuantity}.`}
@@ -632,7 +640,9 @@ function ListingDetail({ item }: { item: Listing }) {
                   className="button"
                   disabled={!validQuantity}
                   onClick={() => {
-                    demo.setCart(cartKey, (demo.cart[cartKey] ?? 0) + quantity);
+                    const state=useDemo.getState();
+                    if (!Number.isInteger(quantity) || quantity<1 || quantity>availableCartUnits(variant,state.cart)) return;
+                    state.setCart(cartKey, (state.cart[cartKey] ?? 0) + quantity);
                     setMessage("Added to your sample cart.");
                   }}
                 >
@@ -647,13 +657,16 @@ function ListingDetail({ item }: { item: Listing }) {
                     : "Save to wishlist"}
                 </button>
               </div>
-              {["studio-headphones", "audio-pads"].includes(item.id) && (
-                <Link className="outline" to={stockPath(item.id, variant.label, { quantity: quantity <= 99 ? quantity : undefined, pickup: intent.pickupDate, note: intent.notes })}>
-                  Check Nearby Stock{!stockEnabled ? " · Demo Mode" : ""}
-                </Link>
-              )}
-              <Link to="/account/cart">View cart</Link>
-              <FulfilmentDetails />
+              {!variant.stock && <div className="actions" aria-label="Out-of-stock options">
+                {variants.filter((entry)=>entry.stock>0).map((entry)=><button className="outline" type="button" key={entry.id} onClick={()=>selectVariant(entry.id)}>
+                  Choose {entry.label}
+                </button>)}
+                {!!recommendations?.similar.length && <button type="button" className="outline" onClick={()=>{
+                  const target=document.getElementById("pdp-similar");
+                  target?.focus();
+                  target?.scrollIntoView({block:"start"});
+                }}>View similar in-stock products</button>}
+              </div>}
             </>
           )}
           {item.section === "nearby" && (
@@ -846,8 +859,37 @@ function ListingDetail({ item }: { item: Listing }) {
             </>
           )}
           <p role="status">{message}</p>
-        </div>
+        </div>;
+  const details = <>
+    <PdpBuyingOptions item={item} variantId={variant.id} label={variant.label} quantity={quantity}
+      retailAvailable={variant.stock>0 && !item.quoteOnly} nearbyProduct={nearbyProduct} canSource={!!supplierOffers.length || !!item.quoteOnly} />
+    {item.specifications && <section className="record" aria-labelledby="pdp-description">
+      <h2 id="pdp-description">Description</h2>
+      <p>{item.detail} · {Object.values(item.specifications).join(" · ")}</p>
+    </section>}
+    <section className="record market-stack" aria-label="Product passport">
+      <h2>Product passport</h2>
+      <dl><dt>Brand</dt><dd>{item.detail}</dd><dt>Model</dt><dd>{item.id.toUpperCase()}</dd>
+        <dt>Origin and provenance</dt><dd>Demo product record · Manufacturer and country of origin unverified</dd>
+        <dt>Warranty</dt><dd>12-month sample warranty on standard retail offer</dd></dl>
+      {item.specifications && <><h3 id="pdp-specifications">Product specifications</h3><dl>{Object.entries(item.specifications).map(([label,value])=>
+        <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></>}
+      <div className="actions">
+        {!nearbyProduct && <Link className="outline" to="/nearby">Find local pickup</Link>}
+        <Link className="outline" to="/together">Find group purchases</Link>
+        <Link className="outline" to="/global">Browse manufacturers</Link>
+        <Link className="outline" to="/care">Find repair services</Link>
+        <Link className="outline" to={`/account/compare?first=${item.id}`}>Compare products</Link>
       </div>
+    </section>
+  </>;
+  return (
+    <Page title={item.name} label={item.category} intro={item.detail} customHeading={shop}>
+      <Link className="text-link" to={`/${item.section}`}>
+        Back to {modules.find((module) => module.id === item.section)?.title}
+      </Link>
+      {shop ? <PdpLayout gallery={gallery} purchase={purchase} details={details} /> :
+        <div className="detail-grid">{gallery}{purchase}</div>}
       {togetherId && !expired && (
         <section className="record commerce-buying">
           <h2>Buy Together</h2>
@@ -893,63 +935,16 @@ function ListingDetail({ item }: { item: Listing }) {
           </Link>
         </section>
       )}
-      {item.section === "shop" && <PdpBuyingOptions item={item} variantId={variant.id} label={variant.label} quantity={quantity} />}
-      {item.section === "shop" && (
-        <>
-          <section className="record">
-            <h2>Product passport</h2>
-            <dl>
-              <dt>Brand</dt>
-              <dd>{item.detail}</dd>
-              <dt>Model</dt>
-              <dd>{item.id.toUpperCase()}</dd>
-              <dt>Origin and provenance</dt>
-              <dd>
-                Demo product record · Manufacturer and country of origin
-                unverified
-              </dd>
-              <dt>Warranty</dt>
-              <dd>12-month sample warranty on standard retail offer</dd>
-            </dl>
-            <div className="actions">
-              <Link className="outline" to="/nearby">
-                Find local pickup
-              </Link>
-              <Link className="outline" to="/together">
-                Find group purchases
-              </Link>
-              <Link className="outline" to="/global">
-                Browse manufacturers
-              </Link>
-              <Link className="outline" to="/care">
-                Find repair services
-              </Link>
-              <Link
-                className="outline"
-                to={`/account/compare?first=${item.id}`}
-              >
-                Compare products
-              </Link>
-            </div>
-            {item.id === "studio-headphones" && (
-              <p>
-                <Link to="/listing/shop/audio-pads">
-                  Compatible replacement pads
-                </Link>
-              </p>
-            )}
-            {item.specifications && <><h3>Product specifications</h3><dl>{Object.entries(item.specifications).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></>}
-          </section>
-          <h2>Related products</h2>
-          <div className="product-grid">
-            {products
-              .filter((product) => product.id !== item.id && product.category === item.category).slice(0, 4)
-              .map((product) => (
-                <ListingCard item={product} key={product.id} />
-              ))}
-          </div>
-        </>
-      )}
+      {recommendations && [
+        {id:"pdp-compatible",label:"Works With This Product",items:recommendations.worksWith},
+        {id:"pdp-similar",label:"Similar Products",items:recommendations.similar},
+        {id:"pdp-recent",label:"Recently Viewed",items:recommendations.viewed.map((item)=>({item,reason:null}))},
+      ].map(({id,label,items})=>items.length>0 && <section className="home-section pdp-shelf" aria-labelledby={id} key={id}>
+        <h2 id={id} tabIndex={-1}>{label}</h2>
+        <HomeCollection label={label} layout="products" items={items.map(({item:product,reason})=>({
+          id:product.id,content:<ListingCard item={product} recommendation={reason ?? undefined} />,
+        }))} />
+      </section>)}
     </Page>
   );
 }

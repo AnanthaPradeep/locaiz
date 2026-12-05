@@ -12,6 +12,8 @@ Makers can [propose a new agreed ready date](MAKER-SCHEDULE-CHANGE.md) for an un
 
 Connected buyers can review [Delivery Plan and deadline alerts](BUYER-DELIVERY-PLAN.md) for current obligations and proposed schedule changes.
 
+Shop product pages use [PDP V2](PDP-V2.md) for responsive details, variant stock recovery and distinct discovery shelves.
+
 ## Recently viewed products
 
 Home presents up to eight locally viewed Shop products and a Clear history action. See [Recently viewed products](RECENTLY-VIEWED-PRODUCTS.md).
