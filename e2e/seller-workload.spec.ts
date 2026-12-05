@@ -12,9 +12,9 @@ test("@journey workload previews a quote without reserving capacity", async ({pa
   const workload = page.getByRole("region", {name: "Workload & Capacity"});
   await expect(workload.getByText("45 baskets", {exact: true})).toBeVisible();
   await expect(workload.getByText("15 baskets", {exact: true})).toBeVisible();
-  await workload.getByLabel("Production group", {exact: true}).selectOption({label: "CI Textiles (pieces)"});
+  await workload.getByRole("combobox", {name: "Production group", exact: true}).selectOption({label: "CI Textiles (pieces)"});
   await expect(workload.getByText("No pending production for this group and week.")).toBeVisible();
-  await workload.getByLabel("Production group", {exact: true}).selectOption({label: "CI Handmade Baskets (baskets)"});
+  await workload.getByRole("combobox", {name: "Production group", exact: true}).selectOption({label: "CI Handmade Baskets (baskets)"});
   await page.getByLabel("Active business").selectOption("30000000-0000-4000-8000-000000000020");
   await expect(workload.getByText("Capacity not set. Create a production group to start planning.")).toBeVisible();
   await page.getByLabel("Active business").selectOption(business);
@@ -27,7 +27,7 @@ test("@journey workload previews a quote without reserving capacity", async ({pa
   await page.goto("/#/business/journey?thread=30000000-0000-4000-8000-000000000078");
   await page.getByText("Prepare quote", {exact:true}).click();
   const preview = page.getByRole("group", {name: "Capacity preview"});
-  await preview.getByLabel("Production group").selectOption({label: "CI Handmade Baskets (baskets)"});
+  await preview.getByRole("combobox", {name: "Production group", exact: true}).selectOption({label: "CI Handmade Baskets (baskets)"});
   const date = new Date().toISOString().slice(0,10);
   await preview.getByLabel("Proposed ready date").fill(date);
   await expect(preview.getByText("15 baskets available · 15 baskets over capacity from this quote")).toBeVisible();

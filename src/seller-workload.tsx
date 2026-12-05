@@ -81,7 +81,7 @@ export function QuoteCapacity({user, business, quantity, product, quote, initial
     <legend>Capacity preview</legend>
     <div className="journey-fields">
       <label>Production group
-        <select name="capacityGroup" value={group?.id ?? ""} onChange={(event) => setChoice(event.target.value)}
+        <select aria-label="Production group" name="capacityGroup" value={group?.id ?? ""} onChange={(event) => setChoice(event.target.value)}
           required={active.length > 0} disabled={!data || !active.length}>
           <option value="">Select a production group</option>
           {active.map((entry) => <option key={entry.id} value={entry.id}>{entry.name} ({entry.unit})</option>)}
@@ -186,7 +186,7 @@ export function SellerWorkload({user, business, name, canManage}: {user: string;
     {query.isPending && <p role="status">Loading workload</p>}
     {query.isError && <div role="alert">Could not refresh workload. <button type="button" className="outline" onClick={() => void query.refetch()}>Retry workload</button></div>}
     {data && <>
-      {group ? <label>Production group<select value={group.id} onChange={(event) => setSelected(event.target.value)}>{groupOptions(true)}</select></label> :
+      {group ? <label>Production group<select aria-label="Production group" value={group.id} onChange={(event) => setSelected(event.target.value)}>{groupOptions(true)}</select></label> :
         <p>Capacity not set. Create a production group to start planning.</p>}
       {summary && group && <>
         <dl className="calendar-entries workload-summary">

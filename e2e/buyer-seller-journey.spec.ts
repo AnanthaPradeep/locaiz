@@ -209,7 +209,7 @@ test("@journey a buyer and supplier exchange private files, revise a quote, and 
     const orderEvent = b.getByRole("link", {
       name: "Order confirmed",
       exact: true,
-    });
+    }).and(b.locator(`a[href$="thread=${thread}"]`));
     await expect(orderEvent).toHaveCount(1);
     await orderEvent.click();
     await expect(b.getByText(/Payment status unrecorded/)).toBeVisible();
