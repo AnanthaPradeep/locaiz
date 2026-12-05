@@ -54,6 +54,7 @@ function ProductionForm({ thread, quantity, original, current, orderVersion }: {
   return (
     <details id="order-production-update" tabIndex={-1} className="order-action-target" open={current ? true : undefined}>
       <summary>{current ? "Update production" : "Start production tracking"}</summary>
+      <p>Production estimates are operational. Use Order changes to propose a new agreed ready date.</p>
       <form className="journey-form" onSubmit={submit}>
         <div className="journey-fields">
           <label>

@@ -350,6 +350,15 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     await makerBatch.getByLabel("Estimated delivery").fill(batchDate);
     await makerBatch.getByRole("button", { name: "Dispatch batch" }).click();
     await expect(makerBatch).toContainText("CI-BATCH-01");
+    const changes = seller.getByRole("region", {name:"Order changes"});
+    await changes.getByText("Propose Schedule Change", {exact:true}).click();
+    const newReady = new Date(Date.now()+21*86400000).toISOString().slice(0,10);
+    await changes.getByLabel("New ready date", {exact:true}).fill(newReady);
+    await expect(changes.getByLabel("Affected quantity", {exact:true})).toHaveValue("40");
+    await changes.getByLabel("Reason for schedule change").fill("Weaving material is delayed.");
+    await changes.getByRole("button", {name:"Review Schedule Proposal"}).click();
+    await changes.getByRole("button", {name:"Send for Buyer Approval"}).click();
+    await expect(changes.getByRole("article", {name:"Maker schedule change"})).toContainText("Units 61–100");
     await seller.goto(calendarUrl);
     await expect(commitment).toContainText("Dispatched");
     await expect(commitment.getByRole("link", { name: /^Dispatch batch/ })).toHaveCount(0);
@@ -357,6 +366,20 @@ test("@journey project sends one RFQ, isolates drafts and hands the current deci
     const buyerOrders = page.getByRole("region", { name: "Order attention" });
     await buyerOrders.getByLabel("Filter orders").selectOption("action");
     const buyerRow = buyerOrders.getByRole("article").filter({ hasText: "Handmade basket sourcing" });
+    await expect(buyerRow).toHaveCount(1);
+    await buyerRow.getByRole("link", {name:"Review schedule change",exact:true}).click();
+    await expect(page.locator("#order-schedule-change")).toBeFocused();
+    const schedule = page.getByRole("article", {name:"Maker schedule change"});
+    await expect(schedule).toContainText("Batch 1 · Units 1–60");
+    await schedule.getByRole("button", {name:"Review Schedule Change"}).click();
+    for (const width of [390,1440]) {
+      await page.setViewportSize({width,height:900});
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await schedule.screenshot({path:testInfo.outputPath("project-decision-maker-schedule-"+width+".png"),style:".mobile-nav{visibility:hidden}"});
+    }
+    await schedule.getByRole("button", {name:"Accept New Schedule"}).click();
+    await expect(allocation).toContainText(newReady);
+    await page.goBack();
     await expect(buyerRow).toHaveCount(1);
     await page.setViewportSize({ width: 390, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

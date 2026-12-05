@@ -35,13 +35,24 @@ describe("fulfilment calendar", () => {
     const order = { ...base, batches: [batch([initial, approved, proposal])] };
     const revised = projectCommitments(order, "UTC");
     expect(revised).toMatchObject([
-      { date: "2026-12-04", quantity: 40, status: "In production" },
+      { date: "2026-12-03", quantity: 40, status: "In production" },
       { date: "2026-12-05", quantity: 60, state: "proposed", status: "Awaiting buyer approval", action: undefined },
     ]);
     expect(calendarEntries(revised, "overdue", "", "", now, "UTC")).toHaveLength(1);
     const ready = projectCommitments({ ...order, batches: [batch([initial, approved, proposal, event("approved-new", 4, "approve", {}, "new")])] }, "UTC");
     expect(ready[1]).toMatchObject({ date: "2026-12-05", action: { target: "batch-batch-handoff" } });
     expect(calendarEntries(ready, "today", "2026-12-05", "2026-12-05", now, "UTC")).toHaveLength(1);
+  });
+
+  it("moves only an accepted schedule range, keeping the packed batch date", () => {
+    const order = {...base, scheduleStatus:"proposal_received", batches:[batch([])]};
+    expect(projectCommitments(order,"UTC")).toMatchObject([{quantity:40,date:"2026-12-03"},{quantity:60,date:"2026-12-03"}]);
+    const amendment = {id:"schedule",request_id:"request",proposal_id:"proposal",version:1,accept_key:"key",
+      accepted_at:"2026-12-05",accepted_by:"buyer",completed_at_acceptance:60,effective_quantity:100,
+      first_unit:61,last_unit:100,specification:"",ready_date:"2026-12-12",cost_delta_minor:0,currency:"INR",schedule_only:true};
+    expect(projectCommitments({...order,amendments:[amendment]},"UTC")).toMatchObject([
+      {quantity:40,date:"2026-12-12"},{quantity:60,date:"2026-12-03",status:"Packed"},
+    ]);
   });
 
   it("keeps pickup open until collected and checks the actual end instant", () => {

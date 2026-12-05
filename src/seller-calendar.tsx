@@ -15,7 +15,7 @@ type CalendarRow = {
   terms: { requirement?: { title?: string; quantity?: number; product_id?: string }; quote?: { method?: CalendarOrder["method"] } };
   journey_threads: { journey_rfqs: { title: string } | null } | null;
   journey_production_updates: NonNullable<CalendarOrder["production"]>[];
-  journey_order_change_requests: { status: string }[];
+  journey_order_change_requests: { status: string; initiator_side: string }[];
   journey_order_amendments: CalendarOrder["amendments"];
   journey_delivery_batches: CalendarOrder["batches"];
   journey_order_handoffs: (NonNullable<CalendarOrder["handoff"]> & { journey_order_replacements: CalendarOrder["replacements"] }) | null;
@@ -26,7 +26,7 @@ export async function readCalendarOrders(user: string, business: string, signal:
   let cursor: string | undefined;
   for (;;) {
     let request = marketClient!.from("journey_orders").select(
-      `id,quote_id,thread_id,status,original_ready_date,terms,journey_threads(journey_rfqs(title)),journey_production_updates(stage,completed_quantity,ready_date),journey_order_change_requests(status),journey_order_amendments(*),journey_delivery_batches(${batchSelection}),journey_order_handoffs(ordered_quantity,received_quantity,created_at,pickup_start,pickup_end,pickup_location,journey_order_replacements(id,quantity,expected_date,proposed_at,received_quantity,received_at,accepted_at))`,
+      `id,quote_id,thread_id,status,original_ready_date,terms,journey_threads(journey_rfqs(title)),journey_production_updates(stage,completed_quantity,ready_date),journey_order_change_requests(status,initiator_side),journey_order_amendments(*),journey_delivery_batches(${batchSelection}),journey_order_handoffs(ordered_quantity,received_quantity,created_at,pickup_start,pickup_end,pickup_location,journey_order_replacements(id,quantity,expected_date,proposed_at,received_quantity,received_at,accepted_at))`,
     ).eq("business_id", business).neq("buyer_id", user).neq("status", "cancelled");
     request = historyFrom
       ? request.or(`status.neq.completed,updated_at.gte.${shiftDate(historyFrom, -1)}T00:00:00Z`)
@@ -48,7 +48,9 @@ export async function readCalendarOrders(user: string, business: string, signal:
         originalQuantity, originalReady: row.original_ready_date, method: row.terms.quote?.method ?? "shipping",
         quantity: row.journey_order_amendments[0]?.effective_quantity ?? originalQuantity,
         production: row.journey_production_updates[0], hasAmendment: row.journey_order_amendments.length > 0,
-        amendments: row.journey_order_amendments, changeStatuses: row.journey_order_change_requests.map(({ status }) => status),
+        amendments: row.journey_order_amendments,
+        changeStatuses: row.journey_order_change_requests.filter((request) => request.initiator_side !== "seller").map(({status}) => status),
+        scheduleStatus: row.journey_order_change_requests.find((request) => request.initiator_side === "seller")?.status,
         batches: row.journey_delivery_batches, handoff: row.journey_order_handoffs ?? undefined,
         replacements: row.journey_order_handoffs?.journey_order_replacements ?? [],
       });

@@ -13,7 +13,7 @@ type OrderRow = {
   sourcing_businesses: { name: string } | null;
   journey_threads: { journey_rfqs: { title: string } | null } | null;
   journey_production_updates: (NonNullable<AttentionOrder["production"]> & { revision: number })[];
-  journey_order_change_requests: { status: string }[];
+  journey_order_change_requests: { status: string; initiator_side: string }[];
   journey_order_amendments: { version: number; effective_quantity: number }[];
   journey_delivery_batches: AttentionOrder["batches"];
   journey_order_handoffs: (NonNullable<AttentionOrder["handoff"]> & { journey_order_replacements: AttentionOrder["replacements"] }) | null;
@@ -37,7 +37,7 @@ export function OrderAttentionList({ user, role, business }: { user: string; rol
     queryKey: ["market", "order-attention", user, role, business, page],
     queryFn: async ({ signal }) => {
       let query = marketClient!.from("journey_orders").select(
-        `id,thread_id,status,updated_at,terms,sourcing_businesses(name),journey_threads(journey_rfqs(title)),journey_production_updates(revision,stage,completed_quantity),journey_order_change_requests(status),journey_order_amendments(version,effective_quantity),journey_delivery_batches(${batchSelection}),journey_order_handoffs(ordered_quantity,received_quantity,journey_order_replacements(received_quantity,received_at,accepted_at))`,
+        `id,thread_id,status,updated_at,terms,sourcing_businesses(name),journey_threads(journey_rfqs(title)),journey_production_updates(revision,stage,completed_quantity),journey_order_change_requests(status,initiator_side),journey_order_amendments(version,effective_quantity),journey_delivery_batches(${batchSelection}),journey_order_handoffs(ordered_quantity,received_quantity,journey_order_replacements(received_quantity,received_at,accepted_at))`,
       );
       query = role === "buyer" ? query.eq("buyer_id", user) : query.eq("business_id", business!).neq("buyer_id", user);
       const { data, error } = await query.order("updated_at", { ascending: false }).order("id")
@@ -58,7 +58,9 @@ export function OrderAttentionList({ user, role, business }: { user: string; rol
     const order: AttentionOrder = {
       status: row.status, method: row.terms.quote?.method ?? "shipping",
       quantity: amendment?.effective_quantity ?? Number(row.terms.requirement?.quantity),
-      production: row.journey_production_updates[0], changeStatuses: row.journey_order_change_requests.map((request) => request.status),
+      production: row.journey_production_updates[0],
+      changeStatuses: row.journey_order_change_requests.filter((request) => request.initiator_side !== "seller").map(({status}) => status),
+      scheduleStatus: row.journey_order_change_requests.find((request) => request.initiator_side === "seller")?.status,
       hasAmendment: Boolean(amendment), batches: row.journey_delivery_batches,
       handoff: row.journey_order_handoffs, replacements: row.journey_order_handoffs?.journey_order_replacements ?? [],
     };

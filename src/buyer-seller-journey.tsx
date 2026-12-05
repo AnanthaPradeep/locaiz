@@ -877,7 +877,9 @@ function ThreadDetail({
     if (!focus || !actionReady || !order || focusedAction.current === focusKey) return;
     const available = focus === "project-handoff-order" || orderActions({
       status: order.status, method: order.terms.quote.method, quantity: trackedQuantity,
-      production: production[0], changeStatuses: orderChanges.data?.requests.map(({ status }) => status) ?? [],
+      production: production[0], changeStatuses: orderChanges.data?.requests.filter((request) => request.initiator_side !== "seller").map(({ status }) => status) ?? [],
+      scheduleStatus: orderChanges.data?.requests.find(({ initiator_side, status }) =>
+        initiator_side === "seller" && openChangeStatuses.includes(status))?.status,
       hasAmendment: amendments.length > 0, batches, handoff, replacements,
     }, side).some((item) => item.target === focus);
     const panel = document.getElementById("project-handoff-order");
@@ -1344,7 +1346,8 @@ function ThreadDetail({
                 {!handoff && batchQuery.isSuccess && orderChanges.isSuccess && (batchMode || ["confirmed", "preparing"].includes(order.status)) && Number.isInteger(trackedQuantity) && trackedQuantity > 0 &&
                   (order.terms.quote.method === "shipping" || order.terms.quote.method === "pickup") && <BatchDelivery
                     key={order.id} batches={batches} thread={id} side={side} method={order.terms.quote.method}
-                    editable={order.status === "preparing" && !orderChanges.data.requests.some(({ status }) => openChangeStatuses.includes(status))}
+                    editable={order.status === "preparing" && !orderChanges.data.requests.some(({ status, initiator_side }) =>
+                      initiator_side !== "seller" && openChangeStatuses.includes(status))}
                     ordered={trackedQuantity} completed={production[0]?.completed_quantity ?? 0}
                     allocations={effectiveAllocations(originalQuantity, originalSpecification, order.original_ready_date, amendments)}
                     version={amendments[0]?.version ?? 0} />}
@@ -1378,7 +1381,9 @@ function ThreadDetail({
                 thread={id} side={side} status={order.status} quantity={trackedQuantity}
                 originalQuantity={originalQuantity} originalSpecification={originalSpecification} originalReady={order.original_ready_date}
                 currency={order.terms.quote.currency} originalMinor={order.terms.totalMinor}
-                hasHandoff={!!handoff || batchMode || !batchQuery.isSuccess} progress={production[0]} requests={orderChanges.data.requests} amendments={amendments} />}
+                order={order.id} title={requirement.title} maker={thread.sourcing_businesses?.name} method={order.terms.quote.method}
+                batches={batches} hasHandoff={!!handoff || !batchQuery.isSuccess}
+                progress={production[0]} requests={orderChanges.data.requests} amendments={amendments} />}
               {order.terms.approvedSample && (
                 <section aria-label="Approved sample on order">
                   <h4>Approved sample</h4>

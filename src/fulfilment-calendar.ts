@@ -84,7 +84,7 @@ export function projectCommitments(order: CalendarOrder, timezone: string): Comm
       const remaining = allocation.last - allocation.first + 1 - overlaps(allocation.last);
       const ready = Math.max(0, Math.min(completed, allocation.last) - allocation.first + 1 - overlaps(Math.min(completed, allocation.last)));
       if (remaining <= 0) continue;
-      const date = dateOnly(allocation.scheduleVersion ? allocation.readyDate : order.production?.ready_date ?? allocation.readyDate);
+      const date = dateOnly(allocation.readyDate ?? order.production?.ready_date);
       const key = "production:" + allocation.first;
       if (order.production?.stage === "packed") {
         add(key, { type: "Planned readiness", date, quantity: remaining, status: "Packed", state: "done",

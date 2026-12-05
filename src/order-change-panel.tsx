@@ -3,8 +3,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { marketClient } from "./market-foundation";
 import { useMarketMutation } from "./market-account";
 import { formatMinor } from "./sourcing/catalog";
+import { batchStatus, type DeliveryBatch } from "./batch-delivery";
+import { daysLate } from "./fulfilment-calendar";
 import { changeEligible, changeStatuses, changeTypes, effectiveAllocations, openChangeStatuses, proposalSchema,
-  proposalStale, requestSchema, type ChangeProposal, type ChangeRequest, type ChangeRequestInput, type OrderAmendment } from "./order-change-model";
+  proposalStale, requestSchema, type ChangeProposal, type ChangeRequest, type ChangeRequestInput, type MakerScheduleRange, type OrderAmendment } from "./order-change-model";
 import type { ProductionUpdate } from "./production-tracker";
 
 export function useOrderChanges(user: string, order?: string) {
@@ -15,10 +17,10 @@ export function useOrderChanges(user: string, order?: string) {
       const client = marketClient!;
       const [requests, amendments] = await Promise.all([
         client.from("journey_order_change_requests")
-          .select("id,requested_by,created_at,change_type,status,proposed_specification,affected_quantity,target_quantity,preferred_ready_date,reason,notes,original,journey_order_change_proposals(id,revision,proposed_by,created_at,affected_quantity,target_quantity,specification,ready_date,cost_delta_minor,currency,charges,impact_notes,production_revision,completed_quantity,order_version,order_status)")
+          .select("id,requested_by,initiator_side,created_at,change_type,status,proposed_specification,affected_quantity,target_quantity,preferred_ready_date,reason,notes,original,journey_order_change_proposals(id,revision,proposed_by,created_at,affected_quantity,target_quantity,specification,ready_date,cost_delta_minor,currency,charges,impact_notes,production_revision,completed_quantity,order_version,order_status,schedule)")
           .eq("order_id", order!).order("created_at", { ascending: false }).overrideTypes<ChangeRequest[], { merge: false }>(),
         client.from("journey_order_amendments")
-          .select("id,request_id,proposal_id,version,accepted_at,accepted_by,first_unit,last_unit,effective_quantity,completed_at_acceptance,specification,ready_date,cost_delta_minor,currency")
+          .select("id,request_id,proposal_id,version,accepted_at,accepted_by,first_unit,last_unit,effective_quantity,completed_at_acceptance,specification,ready_date,cost_delta_minor,currency,schedule_only")
           .eq("order_id", order!).order("version", { ascending: false }).overrideTypes<OrderAmendment[], { merge: false }>(),
       ]);
       if (requests.error || amendments.error) throw requests.error ?? amendments.error;
@@ -40,6 +42,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 type Context = {
   thread: string; side: "buyer" | "seller"; status: string;
+  order: string; title: string; maker?: string; batches: DeliveryBatch[]; method: "shipping" | "pickup";
   quantity: number; originalQuantity: number; originalSpecification: string; originalReady: string | null;
   currency: string; originalMinor?: number; hasHandoff: boolean; progress?: ProductionUpdate;
   amendments: OrderAmendment[]; requests: ChangeRequest[];
@@ -49,25 +52,29 @@ export function OrderChangePanel(context: Context) {
   const { side, status, quantity, progress, hasHandoff, originalQuantity, originalSpecification, originalReady, currency, originalMinor, requests, amendments } = context;
   const completed = progress?.completed_quantity ?? 0;
   const remaining = Math.max(0, quantity - completed);
-  const eligible = changeEligible(status, completed, quantity, progress?.stage, hasHandoff);
+  const makerEligible = changeEligible(status, completed, quantity, progress?.stage, hasHandoff);
+  const eligible = makerEligible && !context.batches.length;
   const open = requests.find(({ status }) => openChangeStatuses.includes(status));
-  return <section className="record journey-stack" aria-label="Order changes">
+  return <section className="record journey-stack" aria-label="Order changes" id="order-schedule-change" tabIndex={-1}>
     <h4>Order changes</h4>
-    <p>Effective quantity {quantity} · Completed {completed} · Eligible for change {eligible ? remaining : 0} · Committed to handoff {hasHandoff ? quantity : 0}</p>
+    <p>Effective quantity {quantity} · Completed {completed} · Packed {context.batches.reduce((total, batch) => total + batch.last_unit - batch.first_unit + 1, 0)}</p>
     <details><summary>Original agreed terms</summary>
       <p>Quantity {originalQuantity} · Original readiness {originalReady ?? "Unrecorded"} · {originalMinor == null ? currency : formatMinor(originalMinor, currency)}</p>
       <p className="journey-message">{originalSpecification || "No written specification."}</p>
     </details>
     {eligible && !open && side === "buyer" && <RequestChange context={context} remaining={remaining} />}
+    {makerEligible && !open && side === "seller" && <MakerScheduleForm context={context} />}
     {side === "buyer" && open?.status === "requested" && <p role="status">Change request sent to the maker. Existing order terms stay in effect until a proposal is accepted.</p>}
-    {!eligible && <p>Changes are closed for this order's current production or fulfilment state.</p>}
-    {open && <ChangeCard request={open} context={context} eligible={eligible} remaining={remaining} />}
+    {!makerEligible && !open && <p>Changes are closed for this order's current production or fulfilment state.</p>}
+    {open && (open.initiator_side === "seller" ? <MakerScheduleCard key={open.id} request={open} context={context} eligible={makerEligible} /> :
+      <ChangeCard request={open} context={context} eligible={eligible} remaining={remaining} />)}
     {requests.some(({ id }) => id !== open?.id) && <details>
       <summary>Order change history</summary>
       <div className="journey-stack">{requests.filter(({ id }) => id !== open?.id).map((request) =>
-        <ChangeCard key={request.id} request={request} context={context} eligible={false} remaining={remaining} />)}</div>
+        request.initiator_side === "seller" ? <MakerScheduleCard key={request.id} request={request} context={context} eligible={false} /> :
+          <ChangeCard key={request.id} request={request} context={context} eligible={false} remaining={remaining} />)}</div>
     </details>}
-    {amendments.length > 0 && <p>Agreed cost adjustment recorded. Payment adjustment has not been processed.</p>}
+    {amendments.some((item) => !item.schedule_only) && <p>Agreed cost adjustment recorded. Payment adjustment has not been processed.</p>}
   </section>;
 }
 
@@ -125,6 +132,150 @@ function ChangeTerms({ remaining, request, proposal = false }: { remaining: numb
     <label>{proposal ? "Maker specification" : "Proposed specification"}<textarea name="specification" rows={3} maxLength={3000} defaultValue={request?.proposed_specification} /></label>
     <p>Changes apply to the next unfinished units in production sequence. A total quantity change covers all unfinished units and requires their full specification.</p>
   </>;
+}
+
+function MakerScheduleForm({context, request}: {context: Context; request?: ChangeRequest}) {
+  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState("");
+  const [quantity, setQuantity] = useState<number>();
+  const [draft, setDraft] = useState<{range: MakerScheduleRange; readyDate: string; reason: string; notes: string; key: string}>();
+  const [error, setError] = useState("");
+  const mutation = useMarketMutation();
+  const options = useQuery({
+    queryKey: ["market","maker-schedule-options",context.thread,context.progress?.revision,context.amendments[0]?.version],
+    enabled: open,
+    staleTime: 0,
+    refetchInterval: 12000,
+    queryFn: async ({signal}) => {
+      const {data,error} = await marketClient!.rpc("maker_schedule_options",{thread_key:context.thread}).abortSignal(signal);
+      if (error) throw error;
+      return (data ?? []) as unknown as MakerScheduleRange[];
+    },
+  });
+  const ranges = options.data ?? [];
+  const selected = ranges.find((item) => String(item.first) === chosen) ?? ranges[0];
+  const limit = selected ? selected.last-selected.first+1 : 0;
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected) return;
+    const fields = new FormData(event.currentTarget);
+    const count = Number(fields.get("quantity"));
+    const readyDate = text(fields,"readyDate");
+    const reason = text(fields,"reason");
+    const notes = text(fields,"notes");
+    if (!Number.isInteger(count) || count<1 || count>limit || readyDate===selected.readyDate ||
+      !readyDate || readyDate<today() || reason.length<3 || reason.length+notes.length+(notes?1:0)>1000) {
+      setError("Enter eligible units, a different ready date, and a reason. Reason and notes may total up to 1,000 characters.");
+      return;
+    }
+    setError("");
+    setDraft({range:{...selected,last:selected.first+count-1},readyDate,reason,notes,key:crypto.randomUUID()});
+  }
+  return <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>{request ? "Revise Schedule Proposal" : "Propose Schedule Change"}</summary>
+    <p>Ask the buyer to approve a new ready date for unfinished production. Packed batches keep their schedules.</p>
+    {open && options.isPending && <p role="status">Checking eligible production ranges</p>}
+    {options.isError && <p role="alert">Could not load eligible production. <button type="button" className="outline" onClick={() => void options.refetch()}>Retry ranges</button></p>}
+    {options.isSuccess && !selected && <p>No unfinished production with an agreed ready date is available to reschedule.</p>}
+    {selected && !options.isError && <form className="journey-form" onSubmit={submit} onChange={() => setDraft(undefined)}>
+      <label>Affected production<select aria-label="Affected production" value={String(selected.first)} onChange={(event) => {
+        setChosen(event.target.value);
+        setQuantity(undefined);
+      }}>
+        {ranges.map((item) => <option key={item.first} value={item.first}>Units {item.first}–{item.last} · Agreed ready {item.readyDate}</option>)}
+      </select></label>
+      <p>{limit} units available · {selected.specificationVersion ? "Specification amendment " + selected.specificationVersion : "Original specification"}</p>
+      <label>Affected quantity<input name="quantity" type="number" min={1} max={limit} step={1} required value={quantity ?? limit}
+        onChange={(event) => setQuantity(event.target.value === "" ? 0 : Number(event.target.value))} /></label>
+      <label>New ready date<input name="readyDate" type="date" min={today()} max="9999-12-31" required /></label>
+      <label>Reason for schedule change<textarea name="reason" required minLength={3} maxLength={1000} /></label>
+      <label>Additional notes<textarea name="notes" maxLength={1000} /></label>
+      <button className="outline" disabled={mutation.pending}>Review Schedule Proposal</button>
+    </form>}
+    {error && <p role="alert">{error}</p>}
+    {draft && <section aria-label="Review schedule proposal" className="record journey-stack">
+      <p>Units {draft.range.first}–{draft.range.last} · Current agreed ready {draft.range.readyDate} · Proposed ready {draft.readyDate}</p>
+      <p className="journey-message">{draft.reason}{draft.notes && "\n" + draft.notes}</p>
+      {!!context.batches.length && <p>{context.batches.length} existing packed {context.batches.length === 1 ? "batch keeps" : "batches keep"} the recorded dates.</p>}
+      <button type="button" className="button" disabled={mutation.pending} onClick={() => void mutation.run(
+        () => action(request ? "revise_schedule" : "propose_schedule", {thread:context.thread,request:request?.id,
+          requestKey:draft.key,first:draft.range.first,last:draft.range.last,readyDate:draft.readyDate,
+          reason:draft.reason,notes:draft.notes,expectedProduction:context.progress?.revision ?? 0,
+          expectedOrderVersion:context.amendments[0]?.version ?? 0,expectedOrderStatus:context.status}),
+        "Schedule change sent for buyer review. Existing agreed dates remain in effect.",
+      )}>Send for Buyer Approval</button>
+    </section>}
+    {mutation.feedback}
+  </details>;
+}
+
+function MakerScheduleCard({request,context,eligible}: {request: ChangeRequest; context: Context; eligible: boolean}) {
+  const mutation = useMarketMutation();
+  const cache = useQueryClient();
+  const [accepting,setAccepting] = useState<string>();
+  const [requestKey,setRequestKey] = useState(() => crypto.randomUUID());
+  const proposals = [...request.journey_order_change_proposals].sort((a,b) => b.revision-a.revision);
+  const latest = proposals[0];
+  const open = openChangeStatuses.includes(request.status);
+  const stale = latest && proposalStale(latest, context.progress?.revision ?? 0, context.amendments[0]?.version ?? 0, context.status, today());
+  const onReview = context.side === "buyer" && eligible && request.status === "proposal_received" && !stale && !!latest;
+  const packed = context.batches.reduce((total,batch) => total+batch.last_unit-batch.first_unit+1,0);
+  const handedOff = context.batches.filter((batch) => batch.journey_batch_events.some((event) => event.kind==="handoff"))
+    .reduce((total,batch) => total+batch.last_unit-batch.first_unit+1,0);
+  function run(command: string, reason?: string) {
+    if (!latest) return;
+    void mutation.run(async () => {
+      try {
+        await action(command,{thread:context.thread,request:request.id,proposal:latest.id,revision:latest.revision,requestKey,reason});
+        setRequestKey(crypto.randomUUID());
+        setAccepting(undefined);
+      } catch (cause) {
+        await cache.invalidateQueries({queryKey:["market"]});
+        throw cause;
+      }
+    },command==="accept" ? "New schedule accepted." : command==="decline" ? "Schedule proposal declined." : "Clarification sent in the order conversation.");
+  }
+  function details(proposal: ChangeProposal) {
+    const range = proposal.schedule;
+    if (!range) return null;
+    const delta = daysLate(range.readyDate,proposal.ready_date);
+    return <div key={proposal.id} className="record journey-stack">
+      <strong>Revision {proposal.revision} · Units {range.first}–{range.last} · {proposal.affected_quantity} affected</strong>
+      <p>Agreed ready {range.readyDate} · Proposed ready {proposal.ready_date} · {Math.abs(delta)} {Math.abs(delta)===1 ? "day" : "days"} {delta<0 ? "earlier" : "later"}</p>
+      <p className="journey-message">{range.specification || "Original specification retained."}</p>
+      <p className="journey-message">{proposal.impact_notes}</p>
+    </div>;
+  }
+  return <article className="record journey-stack" aria-label="Maker schedule change">
+    <h5>Maker Proposed a Schedule Change</h5>
+    <p>{context.title} · Order {context.order.slice(0,8)}{context.maker && " · " + context.maker} · {changeStatuses[request.status]}</p>
+    <p>{context.quantity} agreed units · {packed} packed · {handedOff} handed off</p>
+    {context.batches.map((batch) => <p key={batch.id}>Batch {batch.batch_number} · Units {batch.first_unit}–{batch.last_unit} · Ready {batch.ready_date} · {batchStatus(batch, context.method)}</p>)}
+    {latest && details(latest)}
+    {proposals.length>1 && <details><summary>Superseded schedule proposals</summary>{proposals.slice(1).map(details)}</details>}
+    {request.status==="accepted" && latest && <p>Accepted readiness {latest.ready_date} applies to units {latest.schedule?.first}–{latest.schedule?.last}. Quantity, specification and price stay as agreed.</p>}
+    {open && <p role="status">{stale ? "Production or order status changed. Ask the maker for a revised schedule." :
+      context.side==="seller" && request.status==="proposal_received" ? "Schedule change sent for buyer review. Existing agreed dates remain in effect." :
+        "Existing agreed dates remain in effect until the buyer accepts."}</p>}
+    {open && eligible && context.side==="seller" && <MakerScheduleForm context={context} request={request} />}
+    {onReview && <button type="button" className="outline" onClick={() => setAccepting(latest.id)}>Review Schedule Change</button>}
+    {onReview && accepting===latest.id && <div className="actions">
+      <button type="button" className="button" disabled={mutation.pending} onClick={() => run("accept")}>Accept New Schedule</button>
+      <button type="button" className="outline" onClick={() => setAccepting(undefined)}>Back to Proposal</button>
+    </div>}
+    {open && latest && <form className="journey-form" onSubmit={(event) => {
+      event.preventDefault();
+      const command = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value")==="decline" ? "decline" : "clarify";
+      run(command,text(new FormData(event.currentTarget),"reason"));
+    }}>
+      <label>Clarification or decline reason<textarea name="reason" required minLength={3} maxLength={1000} rows={2} /></label>
+      <div className="actions">
+        <button className="outline" disabled={mutation.pending}>Ask for Clarification</button>
+        <button className="outline" value="decline" disabled={mutation.pending}>{context.side==="buyer" ? "Decline Schedule" : "Withdraw Schedule Proposal"}</button>
+      </div>
+    </form>}
+    {mutation.feedback}
+  </article>;
 }
 
 function ChangeCard({ request, context, eligible, remaining }: { request: ChangeRequest; context: Context; eligible: boolean; remaining: number }) {
