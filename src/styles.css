@@ -1317,6 +1317,10 @@ progress {
 .workload-planning {
   min-inline-size: 0;
 }
+.quote-capacity-review:has(section) {
+  flex-basis: 100%;
+  min-inline-size: 0;
+}
 .workload-summary {
   margin: 0;
 }

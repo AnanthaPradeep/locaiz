@@ -6,6 +6,8 @@ Seller Studio includes a read-only agenda for production estimates, dispatch pro
 
 Seller Studio Workload adds business-owned production groups, weekly capacity settings, confirmed production load and non-blocking quote previews. See [Seller workload](SELLER-WORKLOAD.md).
 
+Selected quotes require a [seller-only capacity review](QUOTE-CAPACITY-REVIEW.md) before terms confirmation. The server rechecks the reviewed state when confirming.
+
 ## Recently viewed products
 
 Home presents up to eight locally viewed Shop products and a Clear history action. See [Recently viewed products](RECENTLY-VIEWED-PRODUCTS.md).

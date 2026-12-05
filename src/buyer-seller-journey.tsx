@@ -4,7 +4,7 @@ import { ReviewPurchase } from "./market-reviews";
 import { SupplierQuoteTable } from "./supplier-quote-table";
 import { evaluateQuote } from "./quote-evaluation";
 import { formatMinor } from "./sourcing/catalog";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import {
   useInfiniteQuery,
   useQuery,
@@ -24,6 +24,7 @@ import { OrderDetailHeader, OrderFulfilmentSummary, OrderNextAction } from "./or
 import { BatchDelivery, batchProgress, batchStatus, useDeliveryBatches } from "./batch-delivery";
 import { orderActions } from "./order-attention";
 import { QuoteCapacity } from "./seller-workload";
+import { QuoteCapacityReview } from "./quote-capacity-review";
 import { effectiveAllocations, openChangeStatuses } from "./order-change-model";
 import { OrderChangePanel, ProductionAllocations, useOrderChanges } from "./order-change-panel";
 import { Page } from "./page";
@@ -431,6 +432,7 @@ type Quote = {
 };
 function QuoteEditor({
   id,
+  editor,
   user,
   business,
   quantity,
@@ -445,6 +447,7 @@ function QuoteEditor({
   acknowledged,
 }: {
   id: string;
+  editor: RefObject<HTMLDetailsElement | null>;
   user: string;
   business: string;
   quantity: number;
@@ -519,7 +522,7 @@ function QuoteEditor({
         .slice(0, 16)
     : "";
   return (
-    <details className="journey-panel">
+    <details className="journey-panel" ref={editor}>
       <summary>{current ? "Revise quote" : "Prepare quote"}</summary>
       {staleBrief && <p role="status">The buyer published a new brief. Your quote inputs are preserved. Review the latest brief before submitting.</p>}
       {staleBrief && (!managed || acknowledged) && <button className="outline" type="button" onClick={() => setBaseBrief(briefRevision)}>Use Current Brief with These Inputs</button>}
@@ -749,6 +752,7 @@ function ThreadDetail({
   const focus = projectParams.get("focus");
   const navigationKey = useLocation().key;
   const focusedAction = useRef("");
+  const quoteEditor = useRef<HTMLDetailsElement>(null);
   const [staleAction, setStaleAction] = useState("");
   const mutation = useMarketMutation();
   const originalOrder = useQuery({
@@ -1164,6 +1168,7 @@ function ThreadDetail({
               brief && <QuoteEditor
                 key={latest?.id ?? id}
                 id={id}
+                editor={quoteEditor}
                 user={user}
                 business={thread.business_id}
                 quantity={requirement.quantity}
@@ -1264,7 +1269,14 @@ function ThreadDetail({
                 {side === "seller" &&
                   actionable &&
                   thread.quote_state === "selected" &&
-                  quoteButton("confirm_terms", "Confirm quoted terms")}
+                  <QuoteCapacityReview key={latest.id} user={user} thread={id} quote={latest.id}
+                    seller={thread.sourcing_businesses?.name}
+                    commercialTerms={`${price(agreedUnit ?? latest.unit_minor, latest.currency)} per unit · ${latest.production_days} production days · ${latest.method}`}
+                    onRevise={() => {
+                      if (!quoteEditor.current) return;
+                      quoteEditor.current.open = true;
+                      quoteEditor.current.querySelector("summary")?.focus();
+                    }} />}
                 {side === "seller" &&
                   !order &&
                   !["withdrawn", "declined"].includes(thread.quote_state) &&

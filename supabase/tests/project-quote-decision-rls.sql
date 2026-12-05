@@ -114,8 +114,9 @@ end $$;
 reset role;
 select set_config('request.jwt.claim.sub',(select id::text from auth.users where email='seller-b@stock.example.com'),true);
 set local role authenticated;
-select public.journey_action('confirm_terms',jsonb_build_object('id',current_setting('project_test.thread'),
-  'quote',(select latest_quote from public.journey_threads where id=current_setting('project_test.thread')::uuid)));
+select public.journey_action('confirm_terms',jsonb_build_object('id',id,'quote',latest_quote,
+  'reviewToken',public.review_quote_capacity(id,latest_quote)->>'token','confirmationKey',gen_random_uuid()))
+from public.journey_threads where id=current_setting('project_test.thread')::uuid;
 reset role;
 select set_config('request.jwt.claim.sub',(select id::text from auth.users where email='buyer-a@stock.example.com'),true);
 set local role authenticated;

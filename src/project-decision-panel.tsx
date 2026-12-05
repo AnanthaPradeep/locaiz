@@ -10,7 +10,7 @@ import { SampleDetails, sampleStatus, type JourneySample } from "./sample-handof
 import { batchProgress, useDeliveryBatches } from "./batch-delivery";
 import { formatMinor } from "./sourcing/catalog";
 
-const quoteFields = "id,thread_id,revision,currency,unit_minor,moq,tiers,shipping_minor,tax_minor,duties_minor,other_minor,production_days,transit_days,delivery_supported,method,custom_terms,expires_at,brief_revision_id";
+const quoteFields = "id,thread_id,revision,currency,unit_minor,moq,tiers,shipping_minor,tax_minor,duties_minor,other_minor,production_days,proposed_ready_date,transit_days,delivery_supported,method,custom_terms,expires_at,brief_revision_id";
 const decisionFields = "project_name,thread_id,quote_id,quote_revision,private_reason,updated_at,confirmed_at,requirement";
 type StoredDecision = Decision & { requirement: DecisionRequirement };
 
@@ -174,6 +174,7 @@ function QuoteTerms({ quote, requirement, compareTo }: { quote: DecisionQuote; r
       ["Item subtotal", money(cost.subtotal)], ["Shipping", money(item.shipping_minor)], ["Tax", money(item.tax_minor)],
       ["Duties", money(item.duties_minor)], ["Other charges", money(item.other_minor)], ["Total", money(cost.total)],
       ["Production", item.production_days + " days"],
+      ["Proposed ready date", item.proposed_ready_date ?? "Unspecified"],
       ["Delivery", item.delivery_supported ? (item.method === "pickup" ? "Pickup" : item.transit_days === null ? "Transit estimate pending" : item.transit_days + " transit days") : "Destination unsupported"],
       ["Estimated timeline", cost.estimate === undefined ? "Unknown" : cost.estimate + " days · " + cost.timeline],
       ["Sample terms", sample.cost ? money(Number(sample.cost)) + " · " + sample.lead + " days · " + sample.delivery : "None quoted"],

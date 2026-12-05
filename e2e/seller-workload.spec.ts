@@ -36,13 +36,55 @@ test("@journey workload previews a quote without reserving capacity", async ({pa
   await form.getByLabel("Unit price (minor units)").fill("1500");
   await form.getByLabel("Minimum order quantity").fill("1");
   await form.getByLabel("Production days").fill("1");
+  for (const label of ["Shipping (minor units)", "Tax (minor units)", "Duties (minor units)", "Other fees (minor units)", "Transit days"]) {
+    await form.getByLabel(label).fill("0");
+  }
+  await form.getByLabel("Can fulfill at the requested destination").check();
   await form.getByLabel("Expires").fill(new Date(Date.now()+86400000).toISOString().slice(0,16));
   await form.getByRole("button", {name:"Send quote", exact:true}).click();
   await expect(page.getByText("Revise quote", {exact:true})).toBeVisible();
   await expect(page.getByText("Proposed ready date: " + date)).toBeVisible();
+  const buyer = await page.context().browser()!.newPage();
+  const settingsPage = await page.context().newPage();
+  try {
+    await buyer.goto(new URL("/#/account/journey?thread=30000000-0000-4000-8000-000000000078", page.url()).href);
+    await buyer.getByLabel("Email", {exact:true}).fill("buyer-b@stock.example.com");
+    await buyer.getByLabel("Password", {exact:true}).fill(process.env.LOCAIZ_PILOT_PASSWORD!);
+    await buyer.locator("main form").getByRole("button", {name:"Sign in",exact:true}).click();
+    await buyer.getByRole("button", {name:"Select quote",exact:true}).click();
+    await page.reload();
+    await page.getByRole("button", {name:"Confirm quoted terms",exact:true}).click();
+    const review = page.getByRole("region", {name:"Review Selected Quote"});
+    await expect(review.getByText("15 baskets available", {exact:true})).toBeVisible();
+    await expect(review.getByRole("button", {name:"Confirm Existing Terms"})).toBeDisabled();
+    await review.getByRole("checkbox").check();
+    await settingsPage.goto(workloadUrl);
+    await settingsPage.getByText("Manage Weekly Capacity", {exact:true}).click();
+    await settingsPage.getByLabel("Weekly capacity quantity").fill("50");
+    await settingsPage.getByRole("button", {name:"Save weekly capacity"}).click();
+    await expect(settingsPage.getByText("Weekly capacity saved.")).toBeVisible();
+    await review.getByRole("button", {name:"Confirm Existing Terms"}).click();
+    await expect(review.getByText("5 baskets available", {exact:true})).toBeVisible();
+    await expect(review.getByRole("button", {name:"Confirm Existing Terms"})).toBeDisabled();
+    await review.getByRole("button", {name:"Use updated review"}).click();
+    await review.getByRole("checkbox").check();
+    for (const width of [390,1440]) {
+      await page.setViewportSize({width,height:900});
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await review.screenshot({path:info.outputPath("project-decision-capacity-review-" + width + ".png"),style:".mobile-nav{visibility:hidden}"});
+    }
+    await review.getByRole("button", {name:"Confirm Existing Terms"}).click();
+    await expect(page.getByText(/Quote confirmed/)).toBeVisible();
+    await buyer.reload();
+    await expect(buyer.getByText("Review and create order")).toBeVisible();
+    await expect(buyer.getByText(/Projected overbooking|Current Weekly Capacity/)).toHaveCount(0);
+  } finally {
+    await buyer.close();
+    await settingsPage.close();
+  }
   await page.goto(workloadUrl);
   await expect(workload.getByText("45 baskets", {exact:true})).toBeVisible();
-  await expect(workload.getByText("15 baskets", {exact:true})).toBeVisible();
+  await expect(workload.getByText("5 baskets", {exact:true})).toBeVisible();
   await workload.getByRole("button", {name:"Next week"}).click();
   await workload.getByText("Manage Weekly Capacity", {exact:true}).click();
   await workload.getByLabel("Weekly capacity quantity").fill("0");
