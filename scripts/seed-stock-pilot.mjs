@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+﻿import { spawnSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
 
 const {
@@ -31,6 +31,7 @@ for (const label of [
   "seller-a",
   "seller-b",
   "seller-c",
+  "restock-seller",
 ]) {
   const email = `${label}@stock.example.com`;
   const account = existing.data.users.find((user) => user.email === email);

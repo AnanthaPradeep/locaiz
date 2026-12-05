@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Page } from "./page";
 import { formText, marketAction, marketClient } from "./market-foundation";
+import { restockHref } from "./restock-model";
 
 export function useMarketSession() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -291,9 +292,17 @@ function Profile({ session }: { session: Session }) {
 }
 
 export default function MarketAccount() {
+  const [params] = useSearchParams();
+  const product = params.get("restockProduct") ?? "";
+  const variant = params.get("restockVariant") ?? "";
+  const returnTo = /^market-[a-z0-9-]{1,100}$/i.test(product) && /^[a-z0-9_-]{1,100}$/i.test(variant)
+    ? restockHref(product,variant) : null;
   return (
     <MarketGate title="LOCAIZ Account">
-      {(session) => <Profile key={session.user.id} session={session} />}
+      {(session) => <>
+        {returnTo && <Link className="outline" to={returnTo}>Return to product</Link>}
+        <Profile key={session.user.id} session={session} />
+      </>}
     </MarketGate>
   );
 }

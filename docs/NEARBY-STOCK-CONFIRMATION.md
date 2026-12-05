@@ -48,3 +48,5 @@ Use a dedicated LOCAIZ Supabase project. Review the migration and obtain approva
 Set GitHub repository Actions variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` only after the target environment has been approved, migrated and tested. Use a publishable key. The Pages build uses the same variables and continues serving Demo Mode when both are absent. Production migrations aren't part of CI or the Pages workflow.
 
 [Supabase Postgres Changes](https://supabase.com/docs/guides/realtime/postgres-changes) · [Database functions](https://supabase.com/docs/guides/database/functions) · [CLI v3 migration](https://supabase.com/docs/guides/local-development/cli/migrating-to-v3)
+
+See [Variant restock alerts](VARIANT-RESTOCK-ALERTS.md) for exact-SKU alerts, connected eligibility, and the public demo simulation.
