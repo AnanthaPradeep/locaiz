@@ -54,7 +54,8 @@ returns boolean language sql stable security definer set search_path='' as $$
     join public.sourcing_businesses b on b.id=p_business
     where p.id=p_product and p.publication_state='published' and b.published and b.trust_state='verified'
       and (p_variant is null or exists (select 1 from public.sourcing_variants v where v.product_id=p.id and v.id=p_variant))
-      and ((p_offer is null and p.owner_business_id=b.id) or (p_offer is not null and exists (
+      and ((p_offer is null and p.owner_business_id=b.id) or (p_offer is not null
+        and (p.owner_business_id is null or p.owner_business_id=b.id) and exists (
         select 1 from public.sourcing_offers o where o.id=p_offer and o.product_id=p.id and o.variant_id=p_variant
         and o.business_id=b.id and o.published and (o.expires_at is null or o.expires_at>now())
       )))
