@@ -61,6 +61,15 @@ test("@market saved offers keep private snapshots and revalidate changed terms",
   await review.getByRole("link",{name:"View Saved Offers",exact:true}).click();
   await page.getByRole("button",{name:"Review saved offer",exact:true}).click();
   await expect(page.getByText("No changes to published terms.")).toBeVisible();
+  const reviewRequest="**/rest/v1/rpc/buying_offer_review";
+  await page.route(reviewRequest,route=>route.abort("failed"));
+  await page.getByRole("button",{name:"Recheck offer",exact:true}).click();
+  await expect(page.getByText(/Could not recheck this offer/)).toBeVisible({timeout:15000});
+  await expect(page.getByRole("link",{name:"Continue enquiry",exact:true})).toHaveCount(0);
+  await expect(page.getByText(/5,500\.00/)).toBeVisible();
+  await page.unroute(reviewRequest);
+  await page.getByRole("button",{name:"Retry recheck",exact:true}).click();
+  await expect(page.getByText("No changes to published terms.")).toBeVisible();
   changeFixture("minimum_quantity=50,unit_price_minor=24000,lead_days=10,pickup_id=null");
   const stale=await buyer.rpc("save_buying_offer",{p_offer:offer,p_quantity:30,p_version:initial.version,p_replace:saved.id});
   expect(stale.data).toMatchObject({state:"changed"});
@@ -68,7 +77,7 @@ test("@market saved offers keep private snapshots and revalidate changed terms",
   await expect(page.getByText("Published terms changed.")).toBeVisible();
   const comparison=page.getByRole("region",{name:"Saved Offer Review"});
   await expect(comparison.getByRole("row").filter({hasText:"Items subtotal"})).toContainText(/5,500\.00.*Unavailable/);
-  await expect(comparison.getByText("Below MOQ",{exact:true})).toBeVisible();
+  await expect(comparison.getByRole("row").filter({hasText:"Quantity eligibility"}).getByRole("cell").last()).toContainText("Below MOQ");
   await page.locator("#startup-loader").waitFor({state:"hidden"});
   await page.screenshot({path:info.outputPath("saved-offer-desktop.png"),fullPage:true});
   await page.setViewportSize({width:390,height:844});
@@ -97,6 +106,7 @@ test("@market saved offers keep private snapshots and revalidate changed terms",
   expect(archived.data?.items_subtotal_minor).toBe(550000);
   expect(archived.data?.replaced_at).toBeTruthy();
   await page.goto("/#/account/saved-offers");
+  await expect(page.getByRole("region",{name:"Saved offers list"}).getByText(/Standard.*30 units/)).toBeVisible();
   await page.getByRole("button",{name:"Remove saved offer",exact:true}).click();
   await page.getByRole("button",{name:"Confirm removal",exact:true}).click();
   await expect(page.getByText(/No saved offers yet/)).toBeVisible();
