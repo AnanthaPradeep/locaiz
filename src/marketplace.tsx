@@ -7,6 +7,7 @@ import { FindBuyingOptions, PdpBuyingOptions, pickupUrl } from "./find-it";
 import { connectIntent, parseIntent } from "./buyer-intent";
 import { OfferComparison } from "./offer-comparison-dialog";
 import { buyingQuantity } from "./offer-comparison";
+import { destinationFromParams,destinationLabel } from "./landed-cost";
 import { shopCategories } from "./demo-retail";
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useMatch, useParams, useSearchParams } from "react-router-dom";
@@ -929,7 +930,7 @@ function ListingDetail({ item }: { item: Listing }) {
             <h2>Where &amp; how to buy</h2>
             <OfferComparison key={variant.id} productName={item.name} variantName={variant.label}
               initialQuantity={buyingQuantity(quantity) ?? intent.quantity ?? 1}
-              destination={intent.country} demo
+              destination={intent.country} initialLocation={destinationFromParams(params)} demo
               offers={supplierOffers.flatMap(offer=>{
                 const supplier=suppliers.find(entry=>entry.id===offer.supplierId);
                 return supplier ? [{
@@ -938,7 +939,11 @@ function ListingDetail({ item }: { item: Listing }) {
                   location:placeName(supplier.base),pickup:offer.pickup ? placeName(offer.pickup) : undefined,custom:offer.custom,
                 }] : [];
               })}
-              enquiry={(offer,requested)=>connectIntent({...intent,query:item.name,item:item.id,sku:variant.id,quantity:requested,unit:"units"},offer.id)}
+              enquiry={(offer,requested,location,mode)=>connectIntent({...intent,query:item.name,item:item.id,sku:variant.id,
+                quantity:requested,unit:"units",country:location ? "IN" : intent.country,city:location?.city || intent.city,
+                notes:[intent.notes,mode==="pickup" ? "Please confirm supplier collection terms." : location ?
+                  "Please confirm delivery charges and applicable taxes for "+destinationLabel(location)+"." : ""].filter(Boolean).join(" ").slice(0,500),
+              },offer.id)}
               nearby={requested=>pickupUrl(item,variant.label,{...intent,quantity:requested}) ??
                 (!stockEnabled && nearbyProduct && requested<=99 && (!intent.country || intent.country==="IN") &&
                   (!intent.city || intent.city.toLowerCase()==="nagercoil") && intent.unit==="units"

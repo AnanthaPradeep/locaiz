@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { OrderAttentionList } from "./order-attention-list";
 import { SellerCalendar } from "./seller-calendar";
 import { SellerWorkload } from "./seller-workload";
+import { SellerDeliveryRates } from "./seller-delivery-rates";
 import { useQuery } from "@tanstack/react-query";
 import { MarketGate, useMarketMutation } from "./market-account";
 import {
@@ -24,6 +25,8 @@ type Business = Awaited<
   ReturnType<typeof readMarketContext>
 >["businesses"][number];
 type Offer = {
+  id:string;
+  published:boolean;
   method: string;
   currency: string;
   unit_price_minor: number | null;
@@ -55,7 +58,7 @@ function inventoryOf(variant?: Product["sourcing_variants"][number]) {
     : inventory?.quantity;
 }
 const listingFields =
-  "id,name,description,category_id,publication_state,sourcing_variants(id,name,sourcing_offers(method,currency,unit_price_minor,minimum_quantity,pickup_id,lead_days,shipping_countries,custom_order,sourcing_price_tiers(quantity,unit_price_minor)),market_inventory(quantity)),market_media(object_name)";
+  "id,name,description,category_id,publication_state,sourcing_variants(id,name,sourcing_offers(id,published,method,currency,unit_price_minor,minimum_quantity,pickup_id,lead_days,shipping_countries,custom_order,sourcing_price_tiers(quantity,unit_price_minor)),market_inventory(quantity)),market_media(object_name)";
 
 function BusinessForm() {
   const mutation = useMarketMutation();
@@ -720,6 +723,9 @@ function BusinessCatalogue({
               )}
             </form>
           ))}
+          {product.publication_state==="published" && product.sourcing_variants.flatMap(variant=>variant.sourcing_offers
+            .filter(offer=>offer.published && offer.currency==="INR" && offer.shipping_countries.includes("IN"))
+            .map(offer=><SellerDeliveryRates key={offer.id} offer={offer.id} method={offer.method} variant={variant.name} />))}
           <div className="actions">
             {["draft", "rejected"].includes(product.publication_state) && (
               <>

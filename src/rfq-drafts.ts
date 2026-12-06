@@ -14,6 +14,8 @@ const draftSchema = z.object({
   designId: z.uuid().optional(),
   offer: z.uuid().optional(),
   offerSupplier: z.uuid().optional(),
+  deliveryDestination: z.object({country:z.literal("IN"),city:z.string(),state:z.string(),pin:z.string()}).optional(),
+  deliveryMode: z.enum(["delivery","pickup"]).optional(),
 });
 
 export type RfqDraft = z.infer<typeof draftSchema>;

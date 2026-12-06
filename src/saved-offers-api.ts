@@ -1,5 +1,6 @@
 import { marketClient } from "./market-foundation";
 import type {OfferReview,SavedOffer} from "./saved-offer-model";
+import type {DomesticDestination} from "./landed-cost";
 
 export const savedOffersHref="/account/saved-offers";
 export const savedOffersPageSize=10;
@@ -19,7 +20,7 @@ export async function reviewBuyingOffers(ids:string[]) {
 
 export async function listSavedOffers(user:string,page:number,id?:string) {
   let query=marketClient!.from("buyer_saved_offers")
-    .select("id,offer_id,requested_quantity,terms,saved_at",{count:"exact"})
+    .select("id,offer_id,requested_quantity,terms,saved_at,delivery_destination,delivery_terms",{count:"exact"})
     .eq("buyer_id",user).is("replaced_at",null);
   if(id) query=query.eq("offer_id",id);
   const start=page*savedOffersPageSize;
@@ -29,9 +30,10 @@ export async function listSavedOffers(user:string,page:number,id?:string) {
   return {items:data,total:count ?? 0};
 }
 
-export async function saveReviewedOffer(id:string,quantity:number,version:string,replacement?:string) {
-  const {data,error}=await marketClient!.rpc("save_buying_offer",{
+export async function saveReviewedOffer(id:string,quantity:number,version:string,replacement?:string,destination?:DomesticDestination|null) {
+  const {data,error}=await marketClient!.rpc(destination ? "save_buying_offer_delivery" : "save_buying_offer",{
     p_offer:id,p_quantity:quantity,p_version:version,p_replace:replacement ?? null,
+    ...(destination ? {p_destination:destination} : {}),
   });
   if(error) throw error;
   return data as {state:"saved"|"existing"|"conflict"|"changed"|"unavailable"};

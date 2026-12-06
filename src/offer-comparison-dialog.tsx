@@ -1,28 +1,41 @@
-﻿import { useState } from "react";
+import { useEffect,useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "react-router-dom";
 import { formatMinor } from "./sourcing/catalog";
 import { buyingQuantity, offerAmount, type BuyingOffer } from "./offer-comparison";
 import { useMarketSession } from "./market-account";
 import { SaveOfferReview,saveOfferHref } from "./saved-buying-offers";
+import { DeliveryBreakdown,DeliveryDestinationForm } from "./delivery-comparison";
+import { useOfferDelivery } from "./offer-delivery-api";
+import { landedCost,type DeliveryMode,type DomesticDestination } from "./landed-cost";
 
 type OfferComparisonProps = {
   productName:string; variantName:string; offers:BuyingOffer[]; initialQuantity:number;
   destination:string; demo?:boolean;
-  enquiry:(offer:BuyingOffer, quantity:number)=>string;
+  enquiry:(offer:BuyingOffer, quantity:number, location:DomesticDestination|null, mode:DeliveryMode)=>string;
   nearby?:(quantity:number)=>string|undefined;
   refresh?:()=>Promise<unknown>;
   initiallyOpen?:boolean;
   saveContext?:{product:string;variant:string};
+  initialLocation?:DomesticDestination|null;
 };
 
-function OfferComparisonBody({productName,variantName,offers,initialQuantity,destination,demo,enquiry,nearby,saveContext}:OfferComparisonProps) {
+function OfferComparisonBody({productName,variantName,offers,initialQuantity,destination,demo,enquiry,nearby,saveContext,initialLocation}:OfferComparisonProps) {
   const session=useMarketSession();
   const [saveId,setSaveId]=useState<string>();
   const [quantityText,setQuantityText]=useState(String(initialQuantity));
   const [selected,setSelected]=useState(()=>offers.slice(0,3).map(offer=>offer.id));
   const quantity=buyingQuantity(quantityText);
+  const [location,setLocation]=useState(initialLocation ?? null);
+  const [mode,setMode]=useState<DeliveryMode>("delivery");
+  const [queryQuantity,setQueryQuantity]=useState(quantity);
+  useEffect(()=>{
+    const request=window.setTimeout(()=>setQueryQuantity(quantity),250);
+    return ()=>window.clearTimeout(request);
+  },[quantity]);
   const cards=selected.flatMap(id=>offers.find(offer=>offer.id===id) ?? []);
+  const delivery=useOfferDelivery(demo || mode==="pickup" ? [] : cards.map(offer=>offer.id),location,queryQuantity);
+  const loading=!demo && !!location && mode==="delivery" && (queryQuantity!==quantity || delivery.isFetching);
   const stock=quantity===null ? undefined : nearby?.(quantity);
   return <>
     <p>{productName} · {variantName}{demo && " · Demo offers"}</p>
@@ -31,6 +44,14 @@ function OfferComparisonBody({productName,variantName,offers,initialQuantity,des
         onChange={event=>setQuantityText(event.target.value)} aria-invalid={quantity===null} />
     </label>
     {quantity===null && <p role="status">Enter a whole quantity from 1 to 1,000,000.</p>}
+    <DeliveryDestinationForm initial={initialLocation} change={setLocation} />
+    <label>Delivery method
+      <select aria-label="Delivery method" value={mode} onChange={event=>setMode(event.target.value as DeliveryMode)}>
+        <option value="delivery">Domestic delivery</option><option value="pickup">Collect from supplier</option>
+      </select>
+    </label>
+    {location && mode==="delivery" && !demo && <button className="outline" type="button" disabled={loading || quantity===null}
+      onClick={()=>void delivery.refetch()}>{delivery.isError ? "Retry delivery check" : "Refresh delivery charges"}</button>}
     {offers.length>3 && <fieldset className="offer-picks">
       <legend>Choose up to three offers</legend>
       {offers.map(offer=><label key={offer.id}>
@@ -46,6 +67,9 @@ function OfferComparisonBody({productName,variantName,offers,initialQuantity,des
     <div className="offer-comparison-grid">
       {cards.map(offer=>{
         const {eligibility,tier,subtotal,tiers}=offerAmount(offer,quantity);
+        const terms=loading || delivery.isError ? null : delivery.data?.[offer.id] ?? null;
+        const cost=landedCost(offer,quantity,terms,mode);
+        const saveLocation=mode==="delivery" ? location : null;
         return <article className="record offer-comparison-card" key={offer.id}>
           <h3>{offer.name}</h3>
           <p>{offer.location || "Location not provided"} · {offer.method}</p>
@@ -58,29 +82,32 @@ function OfferComparisonBody({productName,variantName,offers,initialQuantity,des
             <dt>Items subtotal</dt><dd>{subtotal===null ? "Unavailable" : formatMinor(subtotal,offer.currency)}</dd>
             <dt>Production lead time</dt><dd>{offer.leadDays==null ? "Lead time not confirmed" : offer.leadDays+" days"}</dd>
             <dt>Pickup</dt><dd>{offer.pickup ? "Pickup offered · "+offer.pickup : "Pickup not confirmed"}</dd>
-            <dt>Shipping</dt><dd>{!destination ? "Shipping destination not selected" : offer.shipping.includes(destination) ?
-              "Supplier lists "+destination : "Ask supplier about delivery to "+destination}. Shipping quote pending.</dd>
+            {!location && mode==="delivery" && <><dt>Shipping</dt><dd>{!destination ? "Shipping destination not selected" : offer.shipping.includes(destination) ?
+              "Supplier lists "+destination : "Ask supplier about delivery to "+destination}. Shipping quote pending.</dd></>}
           </dl>
+          <DeliveryBreakdown offer={offer} quantity={quantity} destination={location} terms={terms}
+            mode={mode} loading={loading} error={delivery.isError} />
           {tiers.length>1 && <details className="pdp-disclosure">
             <summary>View all price tiers</summary>
             <ul>{tiers.map(entry=><li key={entry.quantity}>{entry.quantity}+ units — {formatMinor(entry.minor,offer.currency)} per unit</li>)}</ul>
           </details>}
           {offer.accepting===false ? <p>Supplier enquiries are not available for this offer.</p> :
-            quantity!==null && <Link className="button" to={enquiry(offer,quantity)}>
-              {eligibility==="eligible" && (offer.custom || !tier) ? "Request a quote" : "Ask supplier"}
+            quantity!==null && (mode==="delivery" || offer.pickup) && <Link className="button" to={enquiry(offer,quantity,location,mode)}>
+              {location && mode==="delivery" && cost.total===null ? "Request delivery quote" :
+                eligibility==="eligible" && (offer.custom || !tier) ? "Request a quote" : "Ask supplier"}
             </Link>}
           {saveContext && quantity!==null && (session ? <button type="button" className="outline"
             aria-expanded={saveId===offer.id} onClick={()=>setSaveId(saveId===offer.id ? undefined : offer.id)}>
             {saveId===offer.id ? "Close save review" : "Save offer"}
           </button> : session===null && <Link className="outline"
-            to={saveOfferHref({...saveContext,id:offer.id,supplier:offer.supplier,quantity})}>Sign in to save</Link>)}
+            to={saveOfferHref({...saveContext,id:offer.id,supplier:offer.supplier,quantity,destination:saveLocation})}>Sign in to save</Link>)}
         </article>;
       })}
     </div>
     {saveContext && session && quantity!==null && cards.filter(offer=>offer.id===saveId).map(offer=>
-      <SaveOfferReview key={offer.id+":"+quantity} user={session.user.id}
-        candidate={{...saveContext,id:offer.id,supplier:offer.supplier,quantity}} />)}
-    <p className="muted">Items subtotals exclude shipping, tax and duty. Pickup and stock require confirmation.</p>
+      <SaveOfferReview key={JSON.stringify([offer.id,quantity,location,mode])} user={session.user.id}
+        candidate={{...saveContext,id:offer.id,supplier:offer.supplier,quantity,destination:mode==="delivery" ? location : null}} />)}
+    <p className="muted">Items subtotals exclude shipping and separately listed charges. Pickup and stock require confirmation.</p>
   </>;
 }
 

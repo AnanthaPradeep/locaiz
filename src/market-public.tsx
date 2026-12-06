@@ -8,6 +8,7 @@ import { OfferComparison } from "./offer-comparison-dialog";
 import { buyingQuantity, offerEnquiryHref } from "./offer-comparison";
 import { publishedVariantOffers } from "./published-buying-offers";
 import { intentParams, parseIntent } from "./buyer-intent";
+import { destinationFromParams,deliveryParams } from "./landed-cost";
 import { FulfilmentDetails } from "./fulfilment-details";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { findRegionalCraft, regionalDirectoryHref, regionalRequestHref } from "./regional-crafts";
@@ -319,8 +320,14 @@ export function PublishedProduct({ id }: { id: string }) {
             offers={comparison} initialQuantity={initialQuantity} destination={intent.country}
             refresh={()=>offers.refetch({throwOnError:true})}
             initiallyOpen={requestedComparison}
+            initialLocation={destinationFromParams(params)}
             saveContext={{product:id,variant:variant.id}}
-            enquiry={(offer,requested)=>offerEnquiryHref(offer,id,variant.id,requested,intentParams(intent))} />}
+            enquiry={(offer,requested,location,mode)=>{
+              const context=intentParams(intent);
+              if(location) deliveryParams(location,mode).forEach((value,key)=>context.set(key,value));
+              else if(mode==="pickup") context.set("deliveryMode",mode);
+              return offerEnquiryHref(offer,id,variant.id,requested,context);
+            }} />}
         </div>
         {offers.isError && <button type="button" className="outline" onClick={()=>void offers.refetch()}>Retry offers</button>}
         {variant && offers.isPending && <p role="status">Checking published offers</p>}

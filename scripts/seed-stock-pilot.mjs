@@ -28,6 +28,7 @@ for (const label of [
   "buyer-a",
   "buyer-b",
   "buyer-attention",
+  "buyer-delivery",
   "seller-a",
   "seller-b",
   "seller-c",

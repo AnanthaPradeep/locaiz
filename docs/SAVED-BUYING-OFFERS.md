@@ -9,3 +9,5 @@ The server records the current offer snapshot, price tiers, applied unit price, 
 An enquiry uses the exact live supplier and offer. The form reviews current price, MOQ and fulfilment, submitting the reviewed version to the existing exact-offer boundary. Changed terms must be reviewed again. Below-MOQ requests remain negotiations for the quantity the buyer entered. No saved price commits a supplier or reserves stock.
 
 Public GitHub Pages serves Demo Mode with offer comparison. Account-backed saved offers require the connected database migration. Disposable CI verifies server snapshots, account isolation, stale terms, mobile review, and exact enquiry continuation.
+
+[Delivery-aware saves](LANDED-COST-COMPARISON.md) capture the selected domestic destination and authoritative terms. The same quantity at a different destination prompts for explicit replacement.

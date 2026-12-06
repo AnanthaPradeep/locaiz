@@ -1,5 +1,6 @@
 import { offerAmount, type BuyingOffer } from "./offer-comparison";
 import { formatMinor } from "./sourcing/catalog";
+import { deliveryParams,type DeliveryTerms,type DomesticDestination } from "./landed-cost";
 
 export type SavedOfferTerms=BuyingOffer & {
   product:string; productName:string; variant:string; variantName:string;
@@ -8,10 +9,12 @@ export type SavedOfferTerms=BuyingOffer & {
 export type OfferReview={terms:SavedOfferTerms;version:string};
 export type SavedOffer={
   id:string;offer_id:string;requested_quantity:number;terms:SavedOfferTerms;saved_at:string;
+  delivery_destination?:DomesticDestination|null;delivery_terms?:DeliveryTerms|null;
 };
 
-export function savedOfferProductHref(product:string,variant:string,quantity:number,compare=false) {
+export function savedOfferProductHref(product:string,variant:string,quantity:number,compare=false,destination?:DomesticDestination|null) {
   const params=new URLSearchParams({item:product,sku:variant,qty:String(quantity)});
+  if(destination) deliveryParams(destination).forEach((value,key)=>params.set(key,value));
   if(compare) params.set("compareOffers","1");
   return "/listing/shop/"+encodeURIComponent(product)+"?"+params;
 }
