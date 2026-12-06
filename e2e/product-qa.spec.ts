@@ -138,9 +138,10 @@ test("@market private product questions require explicit scoped publication",asy
   await expect(panel.getByText("What is the published material for GIFT?")).toBeVisible();
   await expect(panel.getByText(publicQuestion,{exact:true})).toHaveCount(0);
   await page.getByLabel("Variant",{exact:true}).selectOption("STANDARD");
-  const enquiry=panel.getByRole("link",{name:"Continue as enquiry"});
+  const enquiry=panel.getByRole("article").filter({has:page.getByRole("heading",{name:question,exact:true})})
+    .getByRole("link",{name:"Continue as enquiry"});
   const link=await enquiry.getAttribute("href");
-  expect(Object.fromEntries(new URLSearchParams(link!.split("?")[1]))).toMatchObject({offer,supplier:business,variant:"STANDARD"});
+  expect(Object.fromEntries(new URLSearchParams(link!.split("?")[1]))).toMatchObject({offer,supplier:business,variant:"STANDARD",qty:"25"});
   expect(link).not.toContain("private%40example.org");
   await enquiry.click();
   await expect(page.getByRole("button",{name:"Send RFQ",exact:true})).toBeVisible();
