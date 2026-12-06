@@ -2,6 +2,7 @@ import { StorefrontEditor } from "./market-storefront";
 import { useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Link, useSearchParams } from "react-router-dom";
+import { SellerQuestions } from "./product-qa";
 import { OrderAttentionList } from "./order-attention-list";
 import { SellerCalendar } from "./seller-calendar";
 import { SellerWorkload } from "./seller-workload";
@@ -789,7 +790,8 @@ function Studio({ session }: { session: Session }) {
   const showOrders = params.get("view") === "orders";
   const showCalendar = params.get("view") === "calendar";
   const showWorkload = params.get("view") === "workload";
-  const showCatalogue = !showOrders && !showCalendar && !showWorkload;
+  const showQuestions = params.get("view") === "questions";
+  const showCatalogue = !showOrders && !showCalendar && !showWorkload && !showQuestions;
   const context = useQuery({
     queryKey: ["market", "context", session.user.id],
     queryFn: readMarketContext,
@@ -821,6 +823,11 @@ function Studio({ session }: { session: Session }) {
           next.set("view", "workload");
           setParams(next);
         }}>Workload</button>
+        <button type="button" className="outline" aria-pressed={showQuestions} onClick={()=>{
+          const next=new URLSearchParams(params);
+          next.set("view","questions");
+          setParams(next);
+        }}>Questions</button>
       </nav>
       {showCatalogue && <BusinessForm />}
       {context.isPending && <p role="status">Loading your businesses</p>}
@@ -853,11 +860,14 @@ function Studio({ session }: { session: Session }) {
       {showOrders && context.isSuccess && !selected && <p>Choose a business to view its orders.</p>}
       {showCalendar && context.isSuccess && !selected && <p>Choose a business to view its fulfilment calendar.</p>}
       {showWorkload && context.isSuccess && !selected && <p>Choose a business to view its workload.</p>}
+      {showQuestions && context.isSuccess && !selected && <p>Choose a business to view product questions.</p>}
       {selected && (showOrders ?
         <OrderAttentionList key={selected.id} business={selected.id} user={session.user.id} role="seller" /> :
         showCalendar ? <SellerCalendar key={selected.id} business={selected.id} businessName={selected.name} user={session.user.id} /> :
         showWorkload ? <SellerWorkload key={selected.id} business={selected.id} name={selected.name} user={session.user.id}
           canManage={selected.role === "owner" || selected.role === "manager"} /> :
+        showQuestions ? <SellerQuestions key={selected.id} business={selected.id} user={session.user.id}
+          canPublish={selected.role==="owner" || selected.role==="manager"} /> :
         <BusinessCatalogue
           key={selected.id}
           business={selected}

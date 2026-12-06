@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { PdpLayout } from "./pdp-layout";
+import { PdpSectionJump } from "./pdp-content";
+import { ProductQuestions } from "./product-qa";
 import { PdpDescription, PdpDetailNav, PdpFacts, PdpGalleryControls, PdpSection } from "./pdp-content";
 import { VariantRestock } from "./restock-alerts";
 import { VariantComparison } from "./variant-comparison-dialog";
@@ -146,6 +148,7 @@ type PublicProduct = {
   name: string;
   description: string;
   owner_business_id: string | null;
+  sourcing_businesses: {name:string;published:boolean;trust_state:string}|null;
   market_media: { object_name: string; alt_text: string }[];
   sourcing_variants: { id: string; name: string; specifications: Record<string,unknown> }[];
   sourcing_categories: { name: string };
@@ -207,7 +210,7 @@ export function PublishedProduct({ id }: { id: string }) {
       const { data, error } = await marketClient!
         .from("sourcing_products")
         .select(
-          "id,name,description,owner_business_id,market_media(object_name,alt_text),sourcing_variants(id,name,specifications),sourcing_categories(name)",
+          "id,name,description,owner_business_id,sourcing_businesses!owner_business_id(name,published,trust_state),market_media(object_name,alt_text),sourcing_variants(id,name,specifications),sourcing_categories(name)",
         )
         .eq("id", id)
         .eq("publication_state", "published")
@@ -290,6 +293,7 @@ export function PublishedProduct({ id }: { id: string }) {
             fromNotification={params.get("restocked")==="1"} />
           <VariantComparison product={id} name={item.name} selected={variant.id} choose={selectVariant} supplier={item.owner_business_id}
             variants={item.sourcing_variants.map(entry=>({id:entry.id,name:entry.name,attributes:entry.specifications}))} />
+          <PdpSectionJump id="pdp-questions" label="Questions about this variant?" />
         </> : <p>Confirm price and availability with the supplier.</p>}
         {item.owner_business_id && <div className="actions">
           <Link className="button" to={"/account/journey?" + new URLSearchParams({supplier:item.owner_business_id,product:item.id,...(variant ? {variant:variant.id} : {})})}>Start product enquiry</Link>
@@ -358,6 +362,13 @@ export function PublishedProduct({ id }: { id: string }) {
           </article>
         ))}</div>
       </section>
+      {variant && <ProductQuestions key={JSON.stringify([id,variant.id])} product={id} variant={variant.id}
+        variantName={variant.name} category={item.sourcing_categories?.name ?? ""} quantity={initialQuantity}
+        initialTarget={params.get("qaTarget")} recipients={[
+          ...(item.owner_business_id && item.sourcing_businesses?.published && item.sourcing_businesses.trust_state==="verified" ?
+            [{id:item.owner_business_id,name:item.sourcing_businesses.name}] : []),
+          ...comparison.filter(offer=>offer.accepting).map(offer=>({id:offer.supplier,name:offer.name,method:offer.method,offer:offer.id})),
+        ]} />}
       {item.owner_business_id && <PublicReviews business={item.owner_business_id} product={item.id} />}
     </Page>
   );

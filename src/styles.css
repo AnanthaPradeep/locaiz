@@ -1042,6 +1042,10 @@ progress {
 .delivery-destination-form .actions { margin-top: 12px; }
 .delivery-breakdown { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); overflow-wrap: anywhere; }
 .delivery-breakdown :is(p,dl) { margin: 0; }
+.product-qa { min-width: 0; overflow-wrap: anywhere; }
+.product-qa :is(input[type="search"],textarea,select) { min-width: 0; max-width: 100%; }
+.product-qa summary { cursor: pointer; font-weight: 700; }
+.product-qa details > form { margin-top: 12px; }
 .offer-compare-quantity { max-width: 200px; }
 .offer-picks { margin-top: 12px; }
 .offer-picks label { display: block; padding: 5px 0; }
