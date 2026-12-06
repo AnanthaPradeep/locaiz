@@ -187,3 +187,5 @@ The connected order conversation supports jointly agreed changes with immutable 
 See [Variant restock alerts](VARIANT-RESTOCK-ALERTS.md) for exact-SKU alerts, connected eligibility, and the public demo simulation.
 
 See [PDP V3](PDP-V3.md) for the current product presentation and [responsive QA](PRODUCT-DETAIL-RESPONSIVE-QA.md).
+
+See [Compare variants](VARIANT-COMPARISON.md) for same-product price, stock, and buying options.

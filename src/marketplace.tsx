@@ -33,6 +33,7 @@ import { Missing, Page } from "./page";
 import { stockEnabled, stockPath } from "./stock/config";
 import { availableCartUnits, productSourcing, retailVariants, togetherListing } from "./product-commerce";
 import { PdpLayout } from "./pdp-layout";
+import { VariantComparison } from "./variant-comparison-dialog";
 import { PdpDetailNav, PdpFacts, PdpGalleryControls, PdpSection } from "./pdp-content";
 import { recommendProducts } from "./pdp-recommendations";
 import { recentProducts } from "./recent-history";
@@ -631,7 +632,13 @@ function ListingDetail({ item }: { item: Listing }) {
                 />
               </label>
               </div>
-              <p>SKU {variant.sku} · {variant.stock ? `${variant.stock} in demo stock` : "Out of demo stock"}</p>
+              <div className="actions variant-stock-summary">
+                <p>SKU {variant.sku} · {variant.stock ? `${variant.stock} in demo stock` : "Out of demo stock"}</p>
+                <VariantComparison product={item.id} name={item.name} selected={variant.id} choose={selectVariant}
+                  variants={variants.map(entry=>({id:entry.id,name:entry.label,
+                    image:entry.photos[0] ? asset(`images/${entry.photos[0]}.webp`) : undefined,
+                    demo:{sku:entry.sku,priceMinor:Math.round(entry.price*100),stock:entry.stock}}))} />
+              </div>
               <p aria-live="polite">
                 {validQuantity
                   ? `Items subtotal: ${money(price * quantity)}`

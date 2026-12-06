@@ -5,3 +5,5 @@ The Shop and published product pages share gallery controls, detail navigation, 
 Description, specifications, passport, and delivery are available as independent sections where the listing supplies the relevant data. Full descriptions and delivery terms can be expanded in place. The desktop details pane scrolls with its scrollbar hidden. Short windows use the whole right pane and narrow screens use document scroll.
 
 Supplier offer comparisons sit below the split. Connected offers follow the selected SKU. The gallery uses catalogue media only, and recommendations, retail stock, nearby confirmations and exact-variant restock alerts reuse their original data paths.
+
+See [Compare variants](VARIANT-COMPARISON.md) for same-product price, stock, and buying options.
