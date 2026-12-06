@@ -9,3 +9,5 @@ The demo enquiry uses the current buyer-intent contract. The connected enquiry l
 The product-level nearby stock link is available only for eligible variants. It checks the existing pilot, independently of any compared supplier's pickup or availability claims.
 
 See [Saved buying offers](SAVED-BUYING-OFFERS.md) for account snapshots, current-term rechecks and enquiry continuation.
+
+See [Compare landed cost by delivery location](LANDED-COST-COMPARISON.md) for domestic destination matching, cost completeness and pickup.

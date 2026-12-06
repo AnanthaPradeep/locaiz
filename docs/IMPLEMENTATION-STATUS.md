@@ -193,3 +193,5 @@ See [Compare variants](VARIANT-COMPARISON.md) for same-product price, stock, and
 See [Compare buying offers](OFFER-COMPARISON.md) for exact-variant offer terms and quantity-aware enquiries.
 
 See [Saved buying offers](SAVED-BUYING-OFFERS.md) for account snapshots, current-term rechecks and enquiry continuation.
+
+See [Compare landed cost by delivery location](LANDED-COST-COMPARISON.md) for destination-specific delivery charges, saved snapshots and the exact-offer enquiry handoff.

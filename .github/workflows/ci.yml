@@ -81,6 +81,7 @@ jobs:
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/together-rls.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/seed-journey-browser.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/seed-restock-browser.sql
+          docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/seed-delivery-browser.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/seed-order-attention-browser.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/seed-seller-workload-browser.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/project-quote-decision-rls.sql
@@ -101,6 +102,7 @@ jobs:
             test-results/**/project-decision-*.png
             test-results/**/restock-desktop.png
             test-results/**/saved-offer-*.png
+            test-results/**/landed-cost-*.png
           if-no-files-found: ignore
       - if: always()
         run: supabase stop

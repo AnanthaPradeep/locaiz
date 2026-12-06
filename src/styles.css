@@ -1034,6 +1034,14 @@ progress {
 .offer-comparison-card :is(h3,p,dl) { margin: 0; }
 .offer-comparison-card dd { margin-inline-start: 0; }
 .offer-comparison-card .button { margin-top: auto; align-self: flex-start; }
+.delivery-destination-form { margin-block: var(--space-sm, 12px); }
+.delivery-destination-form fieldset { min-inline-size: 0; padding: 12px; border: 1px solid var(--line); }
+.delivery-destination-form legend { padding-inline: 6px; font-weight: 700; }
+.delivery-destination-form .journey-fields { grid-template-columns: repeat(auto-fit,minmax(min(100%,150px),1fr)); }
+.delivery-destination-form input { width: 100%; min-width: 0; }
+.delivery-destination-form .actions { margin-top: 12px; }
+.delivery-breakdown { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); overflow-wrap: anywhere; }
+.delivery-breakdown :is(p,dl) { margin: 0; }
 .offer-compare-quantity { max-width: 200px; }
 .offer-picks { margin-top: 12px; }
 .offer-picks label { display: block; padding: 5px 0; }

@@ -5,6 +5,9 @@ import { SupplierQuoteTable } from "./supplier-quote-table";
 import { evaluateQuote } from "./quote-evaluation";
 import { formatMinor } from "./sourcing/catalog";
 import { reviewBuyingOffer } from "./saved-offers-api";
+import { reviewOfferDelivery } from "./offer-delivery-api";
+import { DeliveryBreakdown } from "./delivery-comparison";
+import { destinationFromParams,destinationLabel,type DeliveryMode,type DomesticDestination } from "./landed-cost";
 import { buyingQuantity,offerAmount } from "./offer-comparison";
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import {
@@ -67,6 +70,8 @@ function Requirement({
   offer,
   requestedQuantity,
   offerDestination,
+  deliveryDestination,
+  deliveryMode,
   offerNotes,
   assignment,
   startOpen,
@@ -85,6 +90,8 @@ function Requirement({
   offer: string | null;
   requestedQuantity: number | null;
   offerDestination: string;
+  deliveryDestination: DomesticDestination|null;
+  deliveryMode: DeliveryMode;
   offerNotes: string;
   assignment: string | null;
   startOpen: boolean;
@@ -121,7 +128,18 @@ function Requirement({
         result.terms.variant===context.variant && result.terms.supplier===offerSupplier ? result : null;
     },
   });
-  const selectedOffer=offerQuery.data?.terms;
+  const location=saved?.deliveryDestination ?? deliveryDestination;
+  const mode=saved?.deliveryMode ?? deliveryMode;
+  const enquiryNotes=offerNotes || (mode==="pickup" ? "Please confirm supplier collection terms." : location ?
+    "Please confirm delivery charges, applicable taxes and delivery terms for "+destinationLabel(location)+"." : "");
+  const deliveryReview=useQuery({
+    queryKey:["market","enquiry-delivery",offerId,location,enquiryQuantity],
+    enabled:validOffer && !!location && enquiryQuantity!==null,
+    refetchOnMount:"always",refetchOnWindowFocus:false,
+    queryFn:()=>reviewOfferDelivery(offerId!,location!,enquiryQuantity!),
+  });
+  const selectedOffer=deliveryReview.data?.terms ?? offerQuery.data?.terms;
+  const reviewPending=!!location && !!offerId && (deliveryReview.isFetching || !deliveryReview.data || deliveryReview.isError);
   const currentAmount=selectedOffer ? offerAmount(selectedOffer,enquiryQuantity) : undefined;
   const values = saved?.fields;
   const selectedDesignId = saved?.designId ?? designId;
@@ -152,6 +170,8 @@ function Requirement({
         designId: selectedDesignId ?? undefined,
         offer: offerId ?? undefined,
         offerSupplier: offerId ? offerSupplier ?? undefined : undefined,
+        deliveryDestination: location ?? undefined,
+        deliveryMode: offerId ? mode : undefined,
       }, new FormData(form));
       setDraftStatus("Draft saved on this browser.");
     } catch {
@@ -173,6 +193,7 @@ function Requirement({
   });
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (reviewPending) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
     let specifications = String(fields.get("specifications") ?? "");
@@ -234,10 +255,14 @@ function Requirement({
         id = data as string;
       } else if (offerId) {
         const {data,error}=await marketClient!.rpc("journey_submit_offer",{
-          payload:{...payload,offer:offerId,offerSupplier,offerVersion:offerQuery.data?.version},
+          payload:{...payload,offer:offerId,offerSupplier,offerVersion:deliveryReview.data?.version ?? offerQuery.data?.version,
+            deliveryMode:mode,...(location ? {deliveryDestination:location,deliveryVersion:deliveryReview.data?.deliveryVersion} : {})},
         });
         if(error){
-          if(error.message.includes("Current offer terms changed")) await offerQuery.refetch();
+          if(error.message.includes("Current offer terms changed")) {
+            await offerQuery.refetch();
+            if(location) await deliveryReview.refetch();
+          }
           throw error;
         }
         id=data as string;
@@ -337,7 +362,11 @@ function Requirement({
         <p>{currentAmount?.tier ? formatMinor(currentAmount.tier.minor,selectedOffer.currency)+" per unit at this quantity" : "Applied price unavailable"}
           {" · "}{selectedOffer.leadDays==null ? "Lead time unconfirmed" : selectedOffer.leadDays+" days production lead time"}</p>
         <p>{selectedOffer.pickupId ? "Pickup offered" : "Pickup not confirmed"}
-          {selectedOffer.shipping.length ? " · Ships to "+selectedOffer.shipping.join(", ") : ""} · Shipping quote pending</p>
+          {selectedOffer.shipping.length ? " · Ships to "+selectedOffer.shipping.join(", ") : ""}{!location && " · Shipping quote pending"}</p>
+        <DeliveryBreakdown offer={selectedOffer} quantity={enquiryQuantity} destination={location} mode={mode}
+          terms={deliveryReview.data?.delivery ?? null} loading={deliveryReview.isFetching} error={deliveryReview.isError} />
+        {!!location && (deliveryReview.isError || deliveryReview.isSuccess && !deliveryReview.data) &&
+          <button type="button" className="outline" onClick={()=>void deliveryReview.refetch()}>Recheck delivery</button>}
         <p>Current offer checked. This enquiry requests terms for your quantity.</p>
       </section>}
       {reorder.data && (
@@ -366,7 +395,7 @@ function Requirement({
         {craft && hasCraftBrief && <CraftBriefFields craft={craft} values={values} />}
         <label>
           {t("Specifications")}
-          <textarea name="specifications" defaultValue={values?.specifications ?? (reorderId ? originalSpecifications : draft ? sourcingSpecifications(draft) : regionalCraft ? `Sourcing region: ${regionalCraft.state}` : offerId ? offerNotes : undefined)} maxLength={3000} />
+          <textarea name="specifications" defaultValue={values?.specifications ?? (reorderId ? originalSpecifications : draft ? sourcingSpecifications(draft) : regionalCraft ? `Sourcing region: ${regionalCraft.state}` : offerId ? enquiryNotes : undefined)} maxLength={3000} />
         </label>
         <label>
           Private requirement attachment
@@ -405,7 +434,7 @@ function Requirement({
           </label>
           <label>
             {t("Destination")}
-            <input name="destination" defaultValue={values?.destination ?? original?.destination ?? draft?.destination ?? (offerId ? offerDestination : undefined)} required minLength={2} maxLength={120} />
+            <input name="destination" defaultValue={location ? destinationLabel(location).slice(0,120) : values?.destination ?? original?.destination ?? draft?.destination ?? (offerId ? offerDestination : undefined)} readOnly={!!location} required minLength={2} maxLength={120} />
           </label>
           <label>
             Required by
@@ -462,7 +491,7 @@ function Requirement({
           }}>
             Save draft
           </button>
-          <button className="button" disabled={mutation.pending || !suppliers.data?.length}>
+          <button className="button" disabled={mutation.pending || !suppliers.data?.length || reviewPending}>
             {(hasCraftBrief || reorderId) && !review ? "Review RFQ" : "Send RFQ"}
           </button>
         </div>
@@ -757,6 +786,7 @@ type Thread = {
     quantity: number;
     unit: string;
     destination: string;
+    delivery_preference?: DeliveryMode|null;
     deadline: string | null;
     currency: string;
     buyer_id: string;
@@ -1047,6 +1077,7 @@ function ThreadDetail({
         {thread.sourcing_businesses?.name} · {requirement.quantity}{" "}
         {requirement.unit} · {requirement.destination}
       </p>
+      {requirement.delivery_preference && <p>{requirement.delivery_preference==="pickup" ? "Collection requested" : "Delivery requested"}</p>}
       {requirement.product_id && (
         <p>
           <Link to={"/listing/shop/" + requirement.product_id}>
@@ -1570,7 +1601,7 @@ function Journey({ user, side }: { user: string; side: Side }) {
       let query = marketClient!
         .from("journey_threads")
         .select(
-          "id,business_id,rfq_id,invite_state,quote_state,latest_quote,sourcing_businesses(name),journey_rfqs!inner(title,specifications,source_order_id,custom,budget_minor,product_id,variant_id,quantity,unit,destination,deadline,currency,buyer_id,brief_managed)",
+          "id,business_id,rfq_id,invite_state,quote_state,latest_quote,sourcing_businesses(name),journey_rfqs!inner(title,specifications,source_order_id,custom,budget_minor,product_id,variant_id,quantity,unit,destination,delivery_preference,deadline,currency,buyer_id,brief_managed)",
         )
         .order("updated_at", { ascending: false })
         .order("id")
@@ -1621,7 +1652,7 @@ function Journey({ user, side }: { user: string; side: Side }) {
       let query = marketClient!
         .from("journey_threads")
         .select(
-          "id,business_id,rfq_id,invite_state,quote_state,latest_quote,sourcing_businesses(name),journey_rfqs!inner(title,specifications,source_order_id,custom,budget_minor,product_id,variant_id,quantity,unit,destination,deadline,currency,buyer_id,brief_managed)",
+          "id,business_id,rfq_id,invite_state,quote_state,latest_quote,sourcing_businesses(name),journey_rfqs!inner(title,specifications,source_order_id,custom,budget_minor,product_id,variant_id,quantity,unit,destination,delivery_preference,deadline,currency,buyer_id,brief_managed)",
         )
         .eq("id", chosen);
       query =
@@ -1662,6 +1693,8 @@ function Journey({ user, side }: { user: string; side: Side }) {
           offer={params.get("offer")}
           requestedQuantity={buyingQuantity(params.get("qty"))}
           offerDestination={(params.get("city") || params.get("destination") || "").slice(0,120)}
+          deliveryDestination={destinationFromParams(params)}
+          deliveryMode={params.get("deliveryMode")==="pickup" ? "pickup" : "delivery"}
           offerNotes={(params.get("customNotes") ?? "").slice(0,500)}
           assignment={params.get("assignment")}
           startOpen={params.has("new")}

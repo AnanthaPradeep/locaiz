@@ -6,13 +6,18 @@ import { marketClient } from "./market-foundation";
 import { buyingQuantity,offerEnquiryHref } from "./offer-comparison";
 import { listSavedOffers,offerIdPattern,reviewBuyingOffer,reviewBuyingOffers,savedOffersHref,savedOffersPageSize,saveReviewedOffer } from "./saved-offers-api";
 import { savedOfferProductHref,savedOfferRows,type SavedOffer } from "./saved-offer-model";
+import { DeliveryBreakdown,DeliveryDestinationForm } from "./delivery-comparison";
+import { deliveryParams,destinationFromParams,destinationLabel,type DomesticDestination } from "./landed-cost";
+import { reviewOfferDelivery,useOfferDelivery } from "./offer-delivery-api";
 
-type Candidate={id:string;product:string;variant:string;supplier:string;quantity:number};
+type Candidate={id:string;product:string;variant:string;supplier:string;quantity:number;destination?:DomesticDestination|null};
 
 export function saveOfferHref(candidate:Candidate) {
-  return savedOffersHref+"?"+new URLSearchParams({
+  const params=new URLSearchParams({
     offer:candidate.id,product:candidate.product,variant:candidate.variant,supplier:candidate.supplier,qty:String(candidate.quantity),
   });
+  if(candidate.destination) deliveryParams(candidate.destination).forEach((value,key)=>params.set(key,value));
+  return savedOffersHref+"?"+params;
 }
 
 function OfferReviewTable({offer,current,quantity}: {offer:SavedOffer["terms"];current?:SavedOffer["terms"]|null;quantity:number}) {
@@ -34,7 +39,12 @@ export function SaveOfferReview({user,candidate}: {user:string;candidate:Candida
   const client=useQueryClient();
   const [feedback,setFeedback]=useState("");
   const reviewed=useQuery({
-    queryKey:["market","buying-offer-review",candidate.id],queryFn:()=>reviewBuyingOffer(candidate.id),
+    queryKey:["market","buying-offer-save-review",candidate.id,candidate.destination,candidate.quantity],
+    queryFn:async()=>{
+      if(candidate.destination) return reviewOfferDelivery(candidate.id,candidate.destination,candidate.quantity);
+      const offer=await reviewBuyingOffer(candidate.id);
+      return offer && {...offer,delivery:null,deliveryVersion:offer.version};
+    },
     refetchOnMount:"always",refetchOnWindowFocus:false,
   });
   const saved=useQuery({
@@ -43,8 +53,10 @@ export function SaveOfferReview({user,candidate}: {user:string;candidate:Candida
   const existing=saved.data?.items[0];
   const terms=reviewed.data?.terms;
   const matching=terms?.product===candidate.product && terms.variant===candidate.variant && terms.supplier===candidate.supplier;
+  const sameLocation=!candidate.destination || !!existing?.delivery_destination &&
+    destinationLabel(candidate.destination).toLowerCase()===destinationLabel(existing.delivery_destination).toLowerCase();
   const save=useMutation({
-    mutationFn:()=>saveReviewedOffer(candidate.id,candidate.quantity,reviewed.data!.version,existing?.id),
+    mutationFn:()=>saveReviewedOffer(candidate.id,candidate.quantity,reviewed.data!.deliveryVersion,existing?.id,candidate.destination),
     onSuccess:async(result)=>{
       if(result.state==="saved" || result.state==="existing"){
         setFeedback(result.state==="saved" ? "Offer saved for "+candidate.quantity+" units." : "Already saved.");
@@ -69,9 +81,11 @@ export function SaveOfferReview({user,candidate}: {user:string;candidate:Candida
     <p>{terms.name} · {candidate.quantity} requested units</p>
     <p>Review the current published terms. Saving keeps a historical snapshot.</p>
     <OfferReviewTable offer={terms} quantity={candidate.quantity} />
-    {existing?.requested_quantity===candidate.quantity ? <p role="status">Already saved for {candidate.quantity} units.</p> :
+    {candidate.destination && <DeliveryBreakdown offer={terms} quantity={candidate.quantity} destination={candidate.destination} terms={reviewed.data?.delivery ?? null} />}
+    {existing?.requested_quantity===candidate.quantity && sameLocation ? <p role="status">Already saved for {candidate.quantity} units.</p> :
       <div className="actions">
         {existing && <p>Currently saved for {existing.requested_quantity} units.</p>}
+        {existing?.delivery_destination && <p>Saved location: {destinationLabel(existing.delivery_destination)}</p>}
         <button className="button" disabled={save.isPending} onClick={()=>save.mutate()}>
           {save.isPending ? "Saving…" : existing ? "Replace saved offer" : "Save current offer"}
         </button>
@@ -83,6 +97,9 @@ export function SaveOfferReview({user,candidate}: {user:string;candidate:Candida
 }
 
 function SavedOfferReview({row}: {row:SavedOffer}) {
+  const [location,setLocation]=useState(row.delivery_destination ?? null);
+  const delivery=useOfferDelivery([row.offer_id],location,row.requested_quantity);
+  const currentDelivery=delivery.data?.[row.offer_id] ?? null;
   const current=useQuery({
     queryKey:["market","buying-offer-review",row.offer_id],queryFn:()=>reviewBuyingOffer(row.offer_id),
     refetchOnMount:"always",refetchOnWindowFocus:false,
@@ -102,12 +119,24 @@ function SavedOfferReview({row}: {row:SavedOffer}) {
     {!!current.dataUpdatedAt && !current.isError && !loading && <p>Last checked <time dateTime={new Date(current.dataUpdatedAt).toISOString()}>{new Date(current.dataUpdatedAt).toLocaleString()}</time></p>}
     <OfferReviewTable offer={row.terms} current={checked ? matched : null} quantity={row.requested_quantity} />
     {checked && row.requested_quantity<matched!.moq && <p>Your saved quantity is below the supplier’s current minimum order.</p>}
-    <p>Items subtotals exclude taxes and duties. Shipping quote pending.</p>
+    {row.delivery_destination ? <div>
+      <h4>Delivery terms when saved</h4>
+      <DeliveryBreakdown offer={row.terms} quantity={row.requested_quantity} destination={row.delivery_destination} terms={row.delivery_terms ?? null} asOf={Date.parse(row.saved_at)} />
+    </div> : <p>Delivery location was not recorded when saved. Shipping quote pending.</p>}
+    {!row.delivery_destination && <DeliveryDestinationForm change={setLocation} />}
+    {location && <div>
+      <h4>Current delivery terms</h4>
+      <DeliveryBreakdown offer={matched ?? row.terms} quantity={row.requested_quantity} destination={location}
+        terms={checked ? currentDelivery : null} loading={loading || delivery.isFetching} error={current.isError || delivery.isError} />
+      {row.delivery_terms?.rate && checked && delivery.isSuccess && !delivery.isFetching &&
+        (!currentDelivery?.rate ? <p>Previous delivery charge is no longer confirmed.</p> :
+          row.delivery_terms.rate.feeMinor!==currentDelivery.rate.feeMinor && <p>Published delivery charge changed.</p>)}
+    </div>}
     <div className="actions">
-      <button className="outline" disabled={loading} onClick={()=>void current.refetch()}>{current.isError ? "Retry recheck" : "Recheck offer"}</button>
-      <Link className="outline" to={savedOfferProductHref(row.terms.product,row.terms.variant,row.requested_quantity,true)}>Compare current offers</Link>
+      <button className="outline" disabled={loading || delivery.isFetching} onClick={()=>{void current.refetch();if(location) void delivery.refetch();}}>{current.isError || delivery.isError ? "Retry recheck" : "Recheck offer"}</button>
+      <Link className="outline" to={savedOfferProductHref(row.terms.product,row.terms.variant,row.requested_quantity,true,location)}>Compare current offers</Link>
       <Link to={savedOfferProductHref(row.terms.product,row.terms.variant,row.requested_quantity)}>View product</Link>
-      {checked && matched!.accepting && <Link className="button" to={offerEnquiryHref(matched!,matched!.product,matched!.variant,row.requested_quantity,new URLSearchParams())}>
+      {checked && matched!.accepting && (!location || delivery.isSuccess && !delivery.isFetching) && <Link className="button" to={offerEnquiryHref(matched!,matched!.product,matched!.variant,row.requested_quantity,location ? deliveryParams(location) : new URLSearchParams())}>
         {row.requested_quantity<matched!.moq ? "Ask supplier about "+row.requested_quantity+" units" : "Continue enquiry"}
       </Link>}
     </div>
@@ -180,7 +209,7 @@ export default function SavedOffersPage() {
   const variant=params.get("variant") ?? "";
   const supplier=params.get("supplier") ?? "";
   const quantity=buyingQuantity(params.get("qty"));
-  const candidate=offerIdPattern.test(id) && product && variant && offerIdPattern.test(supplier) && quantity!==null ? {id,product,variant,supplier,quantity} : null;
+  const candidate=offerIdPattern.test(id) && product && variant && offerIdPattern.test(supplier) && quantity!==null ? {id,product,variant,supplier,quantity,destination:destinationFromParams(params)} : null;
   return <MarketGate title="Saved Offers">{session=><div className="saved-offer-review">
     <Link to="/account/buying-journey">Back to My Buying Journey</Link>
     {candidate ? <SaveOfferReview key={JSON.stringify(candidate)} user={session.user.id} candidate={candidate} /> :
