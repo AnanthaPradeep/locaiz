@@ -189,3 +189,5 @@ See [Variant restock alerts](VARIANT-RESTOCK-ALERTS.md) for exact-SKU alerts, co
 See [PDP V3](PDP-V3.md) for the current product presentation and [responsive QA](PRODUCT-DETAIL-RESPONSIVE-QA.md).
 
 See [Compare variants](VARIANT-COMPARISON.md) for same-product price, stock, and buying options.
+
+See [Compare buying offers](OFFER-COMPARISON.md) for exact-variant offer terms and quantity-aware enquiries.

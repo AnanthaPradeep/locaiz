@@ -3,8 +3,10 @@ import { marketClient } from "./market-foundation";
 import { useMarketSession } from "./market-account";
 import { ConnectedResults, PublishedProduct } from "./market-public";
 import { DemoRestockControls } from "./demo-restock";
-import { FindBuyingOptions, PdpBuyingOptions } from "./find-it";
-import { parseIntent } from "./buyer-intent";
+import { FindBuyingOptions, PdpBuyingOptions, pickupUrl } from "./find-it";
+import { connectIntent, parseIntent } from "./buyer-intent";
+import { OfferComparison } from "./offer-comparison-dialog";
+import { buyingQuantity } from "./offer-comparison";
 import { shopCategories } from "./demo-retail";
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useMatch, useParams, useSearchParams } from "react-router-dom";
@@ -923,7 +925,25 @@ function ListingDetail({ item }: { item: Listing }) {
       )}
       {sourcingProduct && supplierOffers.length > 0 && (
         <section className="commerce-buying">
-          <h2>Where &amp; how to buy</h2>
+          <div className="pdp-offer-heading">
+            <h2>Where &amp; how to buy</h2>
+            <OfferComparison key={variant.id} productName={item.name} variantName={variant.label}
+              initialQuantity={buyingQuantity(quantity) ?? intent.quantity ?? 1}
+              destination={intent.country} demo
+              offers={supplierOffers.flatMap(offer=>{
+                const supplier=suppliers.find(entry=>entry.id===offer.supplierId);
+                return supplier ? [{
+                  id:offer.id,supplier:supplier.id,name:supplier.name,method:offer.method,currency:offer.currency,
+                  moq:offer.moq,tiers:offer.tiers,shipping:offer.shipping,leadDays:offer.leadDays,
+                  location:placeName(supplier.base),pickup:offer.pickup ? placeName(offer.pickup) : undefined,custom:offer.custom,
+                }] : [];
+              })}
+              enquiry={(offer,requested)=>connectIntent({...intent,query:item.name,item:item.id,sku:variant.id,quantity:requested,unit:"units"},offer.id)}
+              nearby={requested=>pickupUrl(item,variant.label,{...intent,quantity:requested}) ??
+                (!stockEnabled && nearbyProduct && requested<=99 && (!intent.country || intent.country==="IN") &&
+                  (!intent.city || intent.city.toLowerCase()==="nagercoil") && intent.unit==="units"
+                  ? stockPath(item.id,variant.label,{quantity:requested,pickup:intent.pickupDate,note:intent.notes}) : undefined)} />
+          </div>
           <p className="muted">Sample suppliers and prices. Pickup and stock availability require confirmation.</p>
           <div className="pdp-offer-grid">
             {supplierOffers.map((offer) => {
