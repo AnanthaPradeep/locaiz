@@ -7,3 +7,5 @@ The demo catalogue ranks available substitutes using curated use cases, shared c
 Variant stock and remaining cart quantity use the existing retail adapter. Nearby stock checks retain supported product, variant and quantity context. The chosen variant remains selected until the buyer explicitly switches it. The legacy cart keys and wishlist behavior are preserved.
 
 See [Variant restock alerts](VARIANT-RESTOCK-ALERTS.md) for exact-SKU alerts, connected eligibility, and the public demo simulation.
+
+See [PDP V3](PDP-V3.md) for the current product presentation and [responsive QA](PRODUCT-DETAIL-RESPONSIVE-QA.md).

@@ -4,6 +4,7 @@ test("product delivery disclosures keep dispatch, transit, and pickup separate",
   page,
 }) => {
   await page.goto("/#/listing/shop/studio-headphones");
+  await page.getByText("View delivery terms", { exact: true }).click();
   const panel = page.getByRole("region", { name: "Delivery and pickup" });
   await expect(
     panel.getByText("Production lead time", { exact: true }),

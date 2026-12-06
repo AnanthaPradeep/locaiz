@@ -7,3 +7,5 @@ Eligible inventory comes from the seller-managed market_inventory row. The listi
 In the public Pages build, select Gift packaging on the Walnut Globe Table Lamp. Save the visibly labelled demo alert, then use the simulation control to generate one local inbox item. Reset clears that browser's simulation. The connected inbox and sample cart are independent of simulated stock. V1 delivers in-app alerts only.
 
 See [Inventory events](RESTOCK-INVENTORY-EVENTS.md) for access controls, locking, and verification.
+
+See [PDP V3](PDP-V3.md) for the current product presentation and [responsive QA](PRODUCT-DETAIL-RESPONSIVE-QA.md).

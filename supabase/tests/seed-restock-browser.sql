@@ -16,3 +16,7 @@ select product_id,id,'30000000-0000-4000-8000-000000000089',
 from public.sourcing_variants where product_id='market-restock-browser';
 insert into public.market_inventory(product_id,variant_id,quantity) values
   ('market-restock-browser','STANDARD',0),('market-restock-browser','GIFT',0),('market-restock-browser','QUOTE',0);
+update public.sourcing_products set description=repeat('This disposable test lamp includes a description supplied by the fixture retailer. ',8)
+  || 'End of supplier description.' where id='market-restock-browser';
+update public.sourcing_variants set specifications='{"Finish":"Natural","Size":"Compact"}'
+  where product_id='market-restock-browser' and id='GIFT';

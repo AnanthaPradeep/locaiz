@@ -210,13 +210,17 @@ export function PdpBuyingOptions({
   const demoPickup = !stockEnabled && nearbyProduct ? stockPath(item.id,label,{quantity:intent.quantity,pickup:intent.pickupDate,note:intent.notes}) : undefined;
   return (
     <section className="record find-stack" aria-label="Buying options">
-      <h2>Choose how to buy</h2>
+      <h2 id="pdp-delivery" tabIndex={-1}>Delivery &amp; pickup</h2>
       <p>
         {label} / {intent.quantity ?? 1} {intent.unit}
       </p>
       {retailAvailable && <div className="market-stack">
         <h3>Delivery</h3>
-        <FulfilmentDetails />
+        <FulfilmentDetails compact />
+        <details className="pdp-disclosure">
+          <summary>View delivery terms</summary>
+          <FulfilmentDetails />
+        </details>
         <Link to="/account/cart">View cart</Link>
       </div>}
       {(pickup || demoPickup) && <div className="market-stack">
