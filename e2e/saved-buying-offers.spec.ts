@@ -82,6 +82,10 @@ test("@market saved offers keep private snapshots and revalidate changed terms",
   await page.screenshot({path:info.outputPath("saved-offer-desktop.png"),fullPage:true});
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  const leadRow=comparison.getByRole("row").filter({hasText:"Production lead time"});
+  const heading=await leadRow.getByRole("rowheader").boundingBox();
+  const row=await leadRow.boundingBox();
+  expect(heading!.width).toBeGreaterThanOrEqual(row!.width-1);
   await page.screenshot({path:info.outputPath("saved-offer-mobile.png"),fullPage:true});
   await comparison.getByRole("link",{name:"Ask supplier about 25 units"}).click();
   await expect(page.getByLabel("Quantity",{exact:true})).toHaveValue("25");
