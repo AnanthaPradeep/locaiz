@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { marketClient, signMarketFile } from "./market-foundation";
 import { useMarketSession } from "./market-account";
 import { restockHref } from "./restock-model";
+import { useVariantAvailability } from "./variant-availability";
 
 type Alert = {
   id: string;
@@ -35,20 +36,6 @@ function useAlerts() {
   return { user, key, alerts };
 }
 
-function useAvailability(product: string, variant: string) {
-  return useQuery({
-    queryKey: ["market", "variant-availability", product, variant],
-    enabled: Boolean(product && variant),
-    refetchOnMount: "always",
-    queryFn: async () => {
-      const { data, error } = await marketClient!.rpc("variant_availability", {
-        p_product: product, p_variant: variant,
-      });
-      if (error) throw error;
-      return data as "unknown" | "available" | "sold_out";
-    },
-  });
-}
 
 function useManageAlert(key: unknown[]) {
   const cache = useQueryClient();
@@ -61,10 +48,12 @@ function useManageAlert(key: unknown[]) {
   });
 }
 
-export function VariantRestock({ product, variant, label, fromNotification }: { product: string; variant: string; label: string; fromNotification: boolean }) {
+export function VariantRestock({ product, variant, label, fromNotification, showAvailability = true }: {
+  product: string; variant: string; label: string; fromNotification: boolean; showAvailability?: boolean;
+}) {
   const cache = useQueryClient();
   const { user, key, alerts } = useAlerts();
-  const availability = useAvailability(product, variant);
+  const availability = useVariantAvailability(product, variant);
   const manage = useManageAlert(key);
   const subscribe = useMutation({
     mutationFn: async () => {
@@ -79,11 +68,11 @@ export function VariantRestock({ product, variant, label, fromNotification }: { 
   const active = alerts.data?.find(row=>row.status==="active" && row.product_id===product && row.variant_id===variant);
   const status = availability.data;
   return <div className="market-stack">
-    <p role="status">{availability.isError ? "Current availability could not be confirmed." :
+    {showAvailability && <p role="status">{availability.isError ? "Current availability could not be confirmed." :
       availability.isFetching ? "Checking current availability." :
       status==="available" ? label + " is available." : status==="sold_out" ?
       label + (fromNotification ? " is currently out of stock again." : " is out of stock.") :
-      "Stock availability is not confirmed. Ask the supplier."}</p>
+      "Stock availability is not confirmed. Ask the supplier."}</p>}
     {active ? <div className="actions">
       <p role="status">Alert saved for {label}</p>
       <button className="outline" disabled={manage.isPending} onClick={()=>manage.mutate({id:active.id,action:"cancel"})}>Cancel alert</button>
@@ -110,7 +99,7 @@ function RestockImage({ product }: { product: string }) {
 }
 
 function RestockAlertCard({ row, queryKey }: { row: Alert; queryKey: unknown[] }) {
-  const availability = useAvailability(row.product_id, row.variant_id);
+  const availability = useVariantAvailability(row.product_id, row.variant_id);
   const manage = useManageAlert(queryKey);
   return <article className="record market-stack">
     <RestockImage product={row.product_id} />

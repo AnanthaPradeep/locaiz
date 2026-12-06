@@ -20,3 +20,5 @@ update public.sourcing_products set description=repeat('This disposable test lam
   || 'End of supplier description.' where id='market-restock-browser';
 update public.sourcing_variants set specifications='{"Finish":"Natural","Size":"Compact"}'
   where product_id='market-restock-browser' and id='GIFT';
+insert into public.sourcing_offers(product_id,variant_id,business_id,method,currency,minimum_quantity,custom_order,published)
+values ('market-restock-browser','QUOTE','30000000-0000-4000-8000-000000000089','Custom manufacturing','INR',100,true,true);

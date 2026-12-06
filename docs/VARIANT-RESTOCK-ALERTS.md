@@ -9,3 +9,5 @@ In the public Pages build, select Gift packaging on the Walnut Globe Table Lamp.
 See [Inventory events](RESTOCK-INVENTORY-EVENTS.md) for access controls, locking, and verification.
 
 See [PDP V3](PDP-V3.md) for the current product presentation and [responsive QA](PRODUCT-DETAIL-RESPONSIVE-QA.md).
+
+See [Compare variants](VARIANT-COMPARISON.md) for same-product price, stock, and buying options.

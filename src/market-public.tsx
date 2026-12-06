@@ -3,6 +3,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { PdpLayout } from "./pdp-layout";
 import { PdpDescription, PdpDetailNav, PdpFacts, PdpGalleryControls, PdpSection } from "./pdp-content";
 import { VariantRestock } from "./restock-alerts";
+import { VariantComparison } from "./variant-comparison-dialog";
 import { FulfilmentDetails } from "./fulfilment-details";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { findRegionalCraft, regionalDirectoryHref, regionalRequestHref } from "./regional-crafts";
@@ -243,6 +244,13 @@ export function PublishedProduct({ id }: { id: string }) {
       </Page>
     );
   const variant = item.sourcing_variants.find(entry=>entry.id===params.get("sku")) ?? item.sourcing_variants[0];
+  function selectVariant(idToSelect:string) {
+    const next=new URLSearchParams(params);
+    next.set("item",id);
+    next.set("sku",idToSelect);
+    next.delete("restocked");
+    setParams(next,{replace:true});
+  }
   const selectedOffers = offers.data?.items.filter(offer=>offer.variant_id===variant?.id) ?? [];
   const maker = selectedOffers[0]?.sourcing_businesses.name ?? offers.data?.items[0]?.sourcing_businesses.name;
   const prices = selectedOffers.filter(offer=>offer.unit_price_minor!==null);
@@ -261,18 +269,14 @@ export function PublishedProduct({ id }: { id: string }) {
           : prices.length ? "See offer prices" : "Quote required"}</p>
         {variant ? <>
           <label>Variant
-            <select aria-label="Variant" value={variant.id} onChange={event=>{
-              const next = new URLSearchParams(params);
-              next.set("item",id);
-              next.set("sku",event.target.value);
-              next.delete("restocked");
-              setParams(next,{replace:true});
-            }}>
+            <select aria-label="Variant" value={variant.id} onChange={event=>selectVariant(event.target.value)}>
               {item.sourcing_variants.map(entry=><option key={entry.id} value={entry.id}>{entry.name}</option>)}
             </select>
           </label>
           <VariantRestock key={JSON.stringify([id,variant.id])} product={id} variant={variant.id} label={variant.name}
             fromNotification={params.get("restocked")==="1"} />
+          <VariantComparison product={id} name={item.name} selected={variant.id} choose={selectVariant} supplier={item.owner_business_id}
+            variants={item.sourcing_variants.map(entry=>({id:entry.id,name:entry.name,attributes:entry.specifications}))} />
         </> : <p>Confirm price and availability with the supplier.</p>}
         {item.owner_business_id && <div className="actions">
           <Link className="button" to={"/account/journey?" + new URLSearchParams({supplier:item.owner_business_id,product:item.id,...(variant ? {variant:variant.id} : {})})}>Start product enquiry</Link>
