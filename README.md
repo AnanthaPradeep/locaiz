@@ -90,3 +90,5 @@ See [Sourcing brief revisions](docs/SOURCING-BRIEF-REVISIONS.md) for version his
 See [Post-confirmation order changes](docs/POST-CONFIRMATION-CHANGES.md) for scope, order history and data safeguards.
 
 [Variant restock alerts](docs/VARIANT-RESTOCK-ALERTS.md) covers the seller-managed inventory lifecycle and the public demo simulation.
+
+[Product Q&A](docs/PRODUCT-QA.md) adds private product questions, reviewed public seller answers, and an exact variant enquiry handoff.

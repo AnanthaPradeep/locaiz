@@ -195,3 +195,5 @@ See [Compare buying offers](OFFER-COMPARISON.md) for exact-variant offer terms a
 See [Saved buying offers](SAVED-BUYING-OFFERS.md) for account snapshots, current-term rechecks and enquiry continuation.
 
 See [Compare landed cost by delivery location](LANDED-COST-COMPARISON.md) for destination-specific delivery charges, saved snapshots and the exact-offer enquiry handoff.
+
+[Product Q&A](PRODUCT-QA.md) adds private product questions, reviewed public seller answers, and an exact variant enquiry handoff.

@@ -1,11 +1,9 @@
 ﻿import { useLayoutEffect, useRef, type ReactNode } from "react";
 
-export function PdpDetailNav({ sections }: {sections: readonly (readonly [string,string])[]}) {
-  if (!sections.length) return null;
-  return <nav className="actions pdp-detail-nav" aria-label="Product detail sections">
-    {sections.map(([id,label])=><button type="button" className="outline" key={id} onClick={event=>{
+export function PdpSectionJump({id,label}:{id:string;label:string}) {
+  return <button type="button" className="outline" onClick={event=>{
       const layout=event.currentTarget.closest(".pdp-layout");
-      const heading=layout?.querySelector<HTMLElement>("#"+id);
+      const heading=layout?.querySelector<HTMLElement>("#"+id) ?? layout?.closest("main")?.querySelector<HTMLElement>("#"+id);
       if (!heading) return;
       heading.focus({preventScroll:true});
       const pane=heading.closest<HTMLElement>(
@@ -13,7 +11,13 @@ export function PdpDetailNav({ sections }: {sections: readonly (readonly [string
       );
       if (pane) pane.scrollTop += heading.getBoundingClientRect().top - pane.getBoundingClientRect().top - pane.clientTop - 8;
       else heading.scrollIntoView({block:"start"});
-    }}>{label}</button>)}
+    }}>{label}</button>;
+}
+
+export function PdpDetailNav({ sections }: {sections: readonly (readonly [string,string])[]}) {
+  if (!sections.length) return null;
+  return <nav className="actions pdp-detail-nav" aria-label="Product detail sections">
+    {sections.map(([id,label])=><PdpSectionJump id={id} label={label} key={id} />)}
   </nav>;
 }
 

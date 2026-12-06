@@ -37,7 +37,8 @@ import { stockEnabled, stockPath } from "./stock/config";
 import { availableCartUnits, productSourcing, retailVariants, togetherListing } from "./product-commerce";
 import { PdpLayout } from "./pdp-layout";
 import { VariantComparison } from "./variant-comparison-dialog";
-import { PdpDetailNav, PdpFacts, PdpGalleryControls, PdpSection } from "./pdp-content";
+import { PdpDetailNav, PdpFacts, PdpGalleryControls, PdpSection, PdpSectionJump } from "./pdp-content";
+import { ProductQuestions } from "./product-qa";
 import { recommendProducts } from "./pdp-recommendations";
 import { recentProducts } from "./recent-history";
 import { HomeCollection } from "./home-collection";
@@ -878,6 +879,7 @@ function ListingDetail({ item }: { item: Listing }) {
           <p role="status">{message}</p>
         </div>;
   const details = <>
+    <PdpSectionJump id="pdp-questions" label="Questions about this variant?" />
     <PdpDetailNav sections={[
       ["pdp-description","Description"],
       ...(item.specifications ? [["pdp-specifications","Specifications"]] as const : []),
@@ -983,6 +985,8 @@ function ListingDetail({ item }: { item: Listing }) {
           </Link>
         </section>
       )}
+      {shop && variant && <ProductQuestions key={item.id+":"+variant.id} product={item.id} variant={variant.id}
+        variantName={variant.label} category={item.category} demo />}
       {recommendations && [
         {id:"pdp-compatible",label:"Works With This Product",items:recommendations.worksWith},
         {id:"pdp-similar",label:"Similar Products",items:recommendations.similar},

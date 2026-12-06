@@ -295,12 +295,18 @@ export default function MarketAccount() {
   const [params] = useSearchParams();
   const product = params.get("restockProduct") ?? "";
   const variant = params.get("restockVariant") ?? "";
+  const qaProduct=params.get("qaProduct");
+  const qaVariant=params.get("qaVariant");
+  const qaTarget=params.get("qaTarget");
+  const qaReturn=qaProduct && qaVariant && /^[a-z0-9_-]{1,100}$/i.test(qaProduct) && /^[a-z0-9_-]{1,100}$/i.test(qaVariant)
+    ? "/listing/shop/"+encodeURIComponent(qaProduct)+"?"+new URLSearchParams({sku:qaVariant,qty:params.get("qty") ?? "1",...(qaTarget ? {qaTarget} : {})}) : null;
   const returnTo = /^market-[a-z0-9-]{1,100}$/i.test(product) && /^[a-z0-9_-]{1,100}$/i.test(variant)
     ? restockHref(product,variant) : null;
   return (
     <MarketGate title="LOCAIZ Account">
       {(session) => <>
         {returnTo && <Link className="outline" to={returnTo}>Return to product</Link>}
+        {qaReturn && <Link className="outline" to={qaReturn}>Return to product questions</Link>}
         <Profile key={session.user.id} session={session} />
       </>}
     </MarketGate>

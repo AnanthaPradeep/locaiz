@@ -418,7 +418,7 @@ function Requirement({
             <input
               name="quantity"
               {...(offerId ? {value:offerQuantity,onChange:(event:React.ChangeEvent<HTMLInputElement>)=>setOfferQuantity(event.target.value)} :
-                {defaultValue:values?.quantity ?? original?.quantity ?? draft?.quantity ?? undefined})}
+                {defaultValue:values?.quantity ?? original?.quantity ?? draft?.quantity ?? requestedQuantity ?? undefined})}
               type="number"
               min={1}
               max={1000000}
