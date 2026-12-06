@@ -63,7 +63,7 @@ test("@market exact-variant restock is durable, concurrent-safe, and account iso
   await comparison.getByLabel("Comparison variant 2",{exact:true}).selectOption("QUOTE");
   await expect(comparison.getByText("Multiple offers available",{exact:true})).toBeVisible();
   await expect(comparison.getByText("Prices not directly comparable",{exact:true})).toBeVisible();
-  await comparison.getByRole("button",{name:"Choose Gift packaging",exact:true}).click();
+  await comparison.getByRole("button",{name:"Choose this variant: Gift packaging",exact:true}).click();
   await expect(page.getByLabel("Variant",{exact:true})).toBeFocused();
   await expect(page.getByRole("link",{name:"Start product enquiry"})).toHaveAttribute("href",/variant=GIFT/);
   await expect(page.getByRole("heading",{name:"Where & how to buy"})).toBeAttached();

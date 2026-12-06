@@ -16,7 +16,7 @@ test("lamp variants compare on desktop and select without purchasing",async({pag
   await expect(trigger).toBeFocused();
   await expect(variant).toHaveValue("gift");
   await trigger.click();
-  await dialog.getByRole("button",{name:"Choose Standard",exact:true}).click();
+  await dialog.getByRole("button",{name:"Choose this variant: Standard",exact:true}).click();
   await expect(dialog).toHaveCount(0);
   await expect(variant).toHaveValue("standard");
   await expect(variant).toBeFocused();
@@ -32,7 +32,7 @@ test("comparison fits 390px, then restores the exact sold-out variant",async({pa
   const dialog=page.getByRole("dialog",{name:"Compare variants"});
   expect(await dialog.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
   await page.screenshot({path:info.outputPath("variant-comparison-mobile.png")});
-  await dialog.getByRole("button",{name:"Choose Gift packaging",exact:true}).click();
+  await dialog.getByRole("button",{name:"Choose this variant: Gift packaging",exact:true}).click();
   await expect(page.getByLabel("Variant",{exact:true})).toHaveValue("gift");
   await expect(page.getByRole("button",{name:"Add to cart",exact:true}).first()).toBeDisabled();
 });

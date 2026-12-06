@@ -67,7 +67,7 @@ function demoColumn(variant:ComparedVariant):VariantColumn {
   return {
     price, priceLabel:money(demo.priceMinor/100),
     availability:demo.stock>0 ? demo.stock+" in demo stock" : "Out of demo stock",
-    buying:demo.stock>0 ? "Demo retail" : "Choose this variant to see recovery options",
+    buying:demo.stock>0 ? "Demo retail" : "Restock options on PDP",
   };
 }
 
@@ -91,14 +91,14 @@ function ComparisonTable({pair,columns,selected,choose,product,supplier}: {
       </th>)}</tr></thead>
       <tbody>
         <tr><th scope="row">Price</th>{columns.map((column,index)=><td key={pair[index].id}>{column.priceLabel}</td>)}</tr>
-        <tr><th scope="row">Availability</th>{columns.map((column,index)=><td key={pair[index].id} aria-live="polite">{column.availability}</td>)}</tr>
+        <tr><th scope="row">Stock</th>{columns.map((column,index)=><td key={pair[index].id} aria-live="polite">{column.availability}</td>)}</tr>
         <tr><th scope="row">SKU</th>{pair.map(variant=><td key={variant.id}>{variant.demo?.sku ?? variant.id}</td>)}</tr>
         {rows.map(row=><tr key={row.label}><th scope="row">{row.label}{row.different && <small>Differs</small>}</th>
           <td>{row.left ?? "Not specified"}</td><td>{row.right ?? "Not specified"}</td></tr>)}
         <tr><th scope="row">Buying options</th>{columns.map((column,index)=><td key={pair[index].id}>{column.buying}</td>)}</tr>
         <tr><th scope="row">Actions</th>{pair.map(variant=><td key={variant.id}>
           <div className="variant-comparison-actions">
-            <button type="button" className="outline" aria-label={"Choose "+variant.name} onClick={()=>choose(variant.id)}>Choose this variant</button>
+            <button type="button" className="outline" aria-label={"Choose this variant: "+variant.name} onClick={()=>choose(variant.id)}>Choose this variant</button>
             {supplier && <Link to={"/account/journey?"+new URLSearchParams({supplier,product,variant:variant.id})}
               aria-label={"Ask supplier about "+variant.name}>Ask supplier</Link>}
             {!variant.demo && marketClient && <VariantRestock product={product} variant={variant.id} label={variant.name}
