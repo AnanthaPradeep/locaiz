@@ -7,3 +7,5 @@ Demo prices and stock come from the selected retail fixtures. Connected prices c
 Connected stock uses the same buyer-safe variant availability query as the PDP, refreshed on open. Eligible restock actions reuse existing subscriptions. Supplier enquiries link to the exact variant. Choosing an option does not make a purchase, submit an enquiry or subscribe to an alert.
 
 Playwright checks desktop and 390 px mobile, selection and focus recovery, exact-SKU availability, mixed offer states and restock handoff in disposable CI. Unit tests cover ordering, missing attributes and price comparability.
+
+See [Compare buying offers](OFFER-COMPARISON.md) for exact-variant offer terms and quantity-aware enquiries.

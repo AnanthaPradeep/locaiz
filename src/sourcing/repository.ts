@@ -9,6 +9,7 @@ export type PublishedOfferQuery = {
   makerOnly?: boolean;
   marketplaceOnly?: boolean;
   productId?: string;
+  offerId?: string;
   variantId?: string;
   supplierRole?: string;
   pickupId?: string;
@@ -29,7 +30,7 @@ export const supplierReviewLabels: Record<string, string> = {
   factory_reviewed: "Factory reviewed",
 };
 
-type PublishedOffer = {
+export type PublishedOffer = {
   id: string;
   product_id: string;
   variant_id: string;
@@ -37,6 +38,7 @@ type PublishedOffer = {
   currency: string;
   unit_price_minor: number | null;
   minimum_quantity: number;
+  maximum_quantity: number | null;
   pickup_id: string | null;
   custom_order: boolean;
   shipping_countries: string[];
@@ -54,7 +56,7 @@ export function publishedCatalogue(client: SupabaseClient) {
         : 1;
       const start = (page - 1) * publishedPageSize;
       let query = client.from("sourcing_offers").select(
-        "id,product_id,variant_id,method,currency,unit_price_minor,minimum_quantity,pickup_id,lead_days,custom_order,shipping_countries,sourcing_variants!inner(sourcing_products!inner(name,category_id,sourcing_categories!inner(name))),sourcing_businesses!inner(id,name,verification,base_id,roles,trust_state)" + (filters.includeTiers ? ",sourcing_price_tiers(quantity,unit_price_minor)" : ""),
+        "id,product_id,variant_id,method,currency,unit_price_minor,minimum_quantity,maximum_quantity,pickup_id,lead_days,custom_order,shipping_countries,sourcing_variants!inner(sourcing_products!inner(name,category_id,sourcing_categories!inner(name))),sourcing_businesses!inner(id,name,verification,base_id,roles,trust_state)" + (filters.includeTiers ? ",sourcing_price_tiers(quantity,unit_price_minor)" : ""),
         { count: "exact" },
       ).eq("published", true).eq("sourcing_businesses.published", true)
         .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
@@ -66,6 +68,7 @@ export function publishedCatalogue(client: SupabaseClient) {
       if (filters.businessBaseIds) query = query.in("sourcing_businesses.base_id", filters.businessBaseIds);
       if (filters.makerOnly) query = query.overlaps("sourcing_businesses.roles", ["Artisan", "Home-based producer", "Cottage industry", "Workshop", "Small manufacturer"]);
       if (filters.productId) query = query.eq("product_id", filters.productId);
+      if (filters.offerId) query = query.eq("id", filters.offerId);
       if (filters.variantId) query = query.eq("variant_id", filters.variantId);
       if (filters.method) query = query.eq("method", filters.method);
       if (filters.pickupId) query = query.eq("pickup_id", filters.pickupId);

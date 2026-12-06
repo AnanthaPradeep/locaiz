@@ -22,3 +22,14 @@ update public.sourcing_variants set specifications='{"Finish":"Natural","Size":"
   where product_id='market-restock-browser' and id='GIFT';
 insert into public.sourcing_offers(product_id,variant_id,business_id,method,currency,minimum_quantity,custom_order,published)
 values ('market-restock-browser','QUOTE','30000000-0000-4000-8000-000000000089','Custom manufacturing','INR',100,true,true);
+insert into public.sourcing_variants(product_id,id,name)
+values ('market-restock-browser','BULK','Bulk selection');
+insert into public.sourcing_offers(id,product_id,variant_id,business_id,method,currency,unit_price_minor,minimum_quantity,published)
+values
+ ('30000000-0000-4000-8000-000000000091','market-restock-browser','BULK','30000000-0000-4000-8000-000000000089','Online retail','INR',22000,10,true),
+ ('30000000-0000-4000-8000-000000000092','market-restock-browser','BULK','30000000-0000-4000-8000-000000000089','Wholesale','CNY',18000,50,true),
+ ('30000000-0000-4000-8000-000000000093','market-restock-browser','BULK','30000000-0000-4000-8000-000000000089','Quote only','INR',null,1,true),
+ ('30000000-0000-4000-8000-000000000094','market-restock-browser','BULK','30000000-0000-4000-8000-000000000089','Sample order','INR',25000,1,true);
+insert into public.sourcing_price_tiers(offer_id,quantity,unit_price_minor) values
+ ('30000000-0000-4000-8000-000000000091',25,20500),
+ ('30000000-0000-4000-8000-000000000091',50,19000);

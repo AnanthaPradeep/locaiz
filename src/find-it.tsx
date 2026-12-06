@@ -158,7 +158,7 @@ export function FindProductForm({
   );
 }
 
-function pickupUrl(item: Listing, label: string, intent: BuyerIntent) {
+export function pickupUrl(item: Listing, label: string, intent: BuyerIntent) {
   if (
     !stockEnabled ||
     pilotId !== "nagercoil" ||

@@ -4,6 +4,8 @@ import { ReviewPurchase } from "./market-reviews";
 import { SupplierQuoteTable } from "./supplier-quote-table";
 import { evaluateQuote } from "./quote-evaluation";
 import { formatMinor } from "./sourcing/catalog";
+import { publishedCatalogue } from "./sourcing/repository";
+import { buyingQuantity } from "./offer-comparison";
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import {
   useInfiniteQuery,
@@ -62,6 +64,10 @@ function Requirement({
   supplier,
   product,
   variant,
+  offer,
+  requestedQuantity,
+  offerDestination,
+  offerNotes,
   assignment,
   startOpen,
   draft,
@@ -76,6 +82,10 @@ function Requirement({
   supplier: string | null;
   product: string | null;
   variant: string | null;
+  offer: string | null;
+  requestedQuantity: number | null;
+  offerDestination: string;
+  offerNotes: string;
   assignment: string | null;
   startOpen: boolean;
   draft?: SourcingDraft;
@@ -94,6 +104,24 @@ function Requirement({
   const [review, setReview] = useState<{ title: string; lines: string[] }>();
   const [reviewError, setReviewError] = useState("");
   const context = saved ?? { product, variant, assignment };
+  const offerId=saved?.offer ?? offer;
+  const [offerQuantity,setOfferQuantity]=useState(()=>saved?.fields.quantity ?? String(requestedQuantity ?? ""));
+  const enquiryQuantity=buyingQuantity(offerQuantity);
+  const offerSupplier=saved?.offerSupplier ?? supplier;
+  const validOffer=Boolean(offerId && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(offerId)
+    && context.product && context.variant && offerSupplier);
+  const offerQuery=useQuery({
+    queryKey:["market","enquiry-offer",offerId,offerSupplier,context.product,context.variant],
+    enabled:validOffer,
+    refetchOnMount:"always",
+    queryFn:async()=>{
+      const result=await publishedCatalogue(marketClient!).offers({
+        offerId:offerId!,productId:context.product!,variantId:context.variant!,businessId:offerSupplier!,verifiedOnly:true,
+      });
+      return result.items[0] ?? null;
+    },
+  });
+  const selectedOffer=offerQuery.data;
   const values = saved?.fields;
   const selectedDesignId = saved?.designId ?? designId;
   const validDesign = Boolean(selectedDesignId && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(selectedDesignId));
@@ -121,6 +149,8 @@ function Requirement({
         product: context.product, variant: context.variant, assignment: context.assignment,
         sourceOrder: reorderId ?? undefined,
         designId: selectedDesignId ?? undefined,
+        offer: offerId ?? undefined,
+        offerSupplier: offerId ? offerSupplier ?? undefined : undefined,
       }, new FormData(form));
       setDraftStatus("Draft saved on this browser.");
     } catch {
@@ -201,6 +231,12 @@ function Requirement({
         });
         if (error) throw error;
         id = data as string;
+      } else if (offerId) {
+        const {data,error}=await marketClient!.rpc("journey_submit_offer",{
+          payload:{...payload,offer:offerId,offerSupplier},
+        });
+        if(error) throw error;
+        id=data as string;
       } else {
         id = await action("submit_rfq", payload);
       }
@@ -272,12 +308,30 @@ function Requirement({
       </section>
     );
   }
+  if (offerId && (offerQuery.isError || !selectedOffer)) {
+    return <section className="journey-panel" aria-label="Selected supplier offer">
+      <p role={offerQuery.isFetching ? "status" : "alert"}>{offerQuery.isFetching ? "Checking current supplier offer" :
+        offerQuery.isError ? "The current supplier offer could not be checked." : "This offer has changed or is unavailable."}</p>
+      {validOffer && !offerQuery.isFetching && <button className="outline" onClick={()=>void offerQuery.refetch()}>Refresh offer</button>}
+      {context.product && <Link to={"/listing/shop/"+encodeURIComponent(context.product)+"?"+
+        new URLSearchParams({sku:context.variant ?? ""})}>Return to product</Link>}
+    </section>;
+  }
   return (
     <details
       className="journey-panel"
       open={supplier || startOpen || draftId || reorderId ? true : undefined}
     >
       <summary>{design.data ? "Request a quote for " + design.data.name : reorderId ? "Reorder this design" : "Send a request for quotation"}</summary>
+      {selectedOffer && <section className="record journey-stack" aria-label="Selected supplier offer">
+        <h3>{selectedOffer.sourcing_businesses.name}</h3>
+        <p>{selectedOffer.method} · SKU {selectedOffer.variant_id} · Minimum order {selectedOffer.minimum_quantity} units</p>
+        {enquiryQuantity!==null && enquiryQuantity<selectedOffer.minimum_quantity &&
+          <p>MOQ not met. Ask whether the supplier can accept {enquiryQuantity} units.</p>}
+        {enquiryQuantity!==null && selectedOffer.maximum_quantity!==null && enquiryQuantity>selectedOffer.maximum_quantity &&
+          <p>Above the published maximum. Ask whether the supplier can accept {enquiryQuantity} units.</p>}
+        <p>Current offer checked. This enquiry requests terms for your quantity.</p>
+      </section>}
       {reorder.data && (
         <section className="record journey-stack" aria-label="Previous order">
           <Link to={"/account/journey?thread=" + reorder.data.thread_id}>Original order {reorder.data.id.slice(0, 8)}</Link>
@@ -299,12 +353,12 @@ function Requirement({
       }}>
         <label>
           {t("Requirement title")}
-          <input name="title" defaultValue={values?.title ?? design.data?.name ?? original?.title ?? draft?.description ?? regionalCraft?.craft ?? makerBrief} required minLength={3} maxLength={120} />
+          <input name="title" defaultValue={values?.title ?? design.data?.name ?? original?.title ?? draft?.description ?? regionalCraft?.craft ?? makerBrief ?? selectedOffer?.sourcing_variants.sourcing_products.name} required minLength={3} maxLength={120} />
         </label>
         {craft && hasCraftBrief && <CraftBriefFields craft={craft} values={values} />}
         <label>
           {t("Specifications")}
-          <textarea name="specifications" defaultValue={values?.specifications ?? (reorderId ? originalSpecifications : draft ? sourcingSpecifications(draft) : regionalCraft && `Sourcing region: ${regionalCraft.state}`)} maxLength={3000} />
+          <textarea name="specifications" defaultValue={values?.specifications ?? (reorderId ? originalSpecifications : draft ? sourcingSpecifications(draft) : regionalCraft ? `Sourcing region: ${regionalCraft.state}` : offerId ? offerNotes : undefined)} maxLength={3000} />
         </label>
         <label>
           Private requirement attachment
@@ -326,7 +380,8 @@ function Requirement({
             {hasCraftBrief ? "Planned bulk quantity" : t("Quantity")}
             <input
               name="quantity"
-              defaultValue={values?.quantity ?? original?.quantity ?? draft?.quantity ?? undefined}
+              {...(offerId ? {value:offerQuantity,onChange:(event:React.ChangeEvent<HTMLInputElement>)=>setOfferQuantity(event.target.value)} :
+                {defaultValue:values?.quantity ?? original?.quantity ?? draft?.quantity ?? undefined})}
               type="number"
               min={1}
               max={1000000}
@@ -337,13 +392,12 @@ function Requirement({
             Unit
             <select name="unit" defaultValue={values?.unit ?? original?.unit ?? (draft?.unit || "units")}>
               <option>units</option>
-              <option>sets</option>
-              <option>pairs</option>
+              {!offerId && <><option>sets</option><option>pairs</option></>}
             </select>
           </label>
           <label>
             {t("Destination")}
-            <input name="destination" defaultValue={values?.destination ?? original?.destination ?? draft?.destination} required minLength={2} maxLength={120} />
+            <input name="destination" defaultValue={values?.destination ?? original?.destination ?? draft?.destination ?? (offerId ? offerDestination : undefined)} required minLength={2} maxLength={120} />
           </label>
           <label>
             Required by
@@ -353,7 +407,7 @@ function Requirement({
             Currency code
             <input
               name="currency"
-              defaultValue={values?.currency ?? reorder.data?.terms.quote?.currency ?? original?.currency ?? (draft?.currency || "INR")}
+              defaultValue={values?.currency ?? reorder.data?.terms.quote?.currency ?? original?.currency ?? draft?.currency ?? selectedOffer?.currency ?? "INR"}
               required
               pattern="[A-Za-z]{3}"
             />
@@ -366,7 +420,7 @@ function Requirement({
         <label>
           <input type="checkbox" name="custom" defaultChecked={saved ? values?.custom === "on" : Boolean(original?.custom ?? draft?.customisation)} /> Custom production required
         </label>
-        <fieldset>
+        {selectedOffer ? <input type="hidden" name="supplier" value={selectedOffer.sourcing_businesses.id} /> : <fieldset>
           <legend>Invite up to five suppliers</legend>
           {suppliers.isPending && <p>Loading suppliers</p>}
           {suppliers.isError && <p role="alert">Unable to load suppliers.</p>}
@@ -386,7 +440,7 @@ function Requirement({
                 {item.name}
               </label>
             ))}
-        </fieldset>
+        </fieldset>}
         {review && (
           <section className="record market-stack" aria-label={reorderId ? "Reorder RFQ review" : "Craft RFQ review"}>
             <h3>Review {review.title}</h3>
@@ -1582,6 +1636,8 @@ function Journey({ user, side }: { user: string; side: Side }) {
             params.get("supplier"),
             params.get("product"),
             params.get("variant"),
+            params.get("offer"),
+            params.get("qty"),
             params.get("assignment"),
             params.get("new"),
             params.get("draft"),
@@ -1595,6 +1651,10 @@ function Journey({ user, side }: { user: string; side: Side }) {
           supplier={params.get("supplier")}
           product={params.get("product")}
           variant={params.get("variant")}
+          offer={params.get("offer")}
+          requestedQuantity={buyingQuantity(params.get("qty"))}
+          offerDestination={(params.get("city") || params.get("destination") || "").slice(0,120)}
+          offerNotes={(params.get("customNotes") ?? "").slice(0,500)}
           assignment={params.get("assignment")}
           startOpen={params.has("new")}
           draft={handoff.success ? handoff.data : undefined}

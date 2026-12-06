@@ -12,6 +12,8 @@ const draftSchema = z.object({
   assignment: z.string().nullable(),
   sourceOrder: z.uuid().optional(),
   designId: z.uuid().optional(),
+  offer: z.uuid().optional(),
+  offerSupplier: z.uuid().optional(),
 });
 
 export type RfqDraft = z.infer<typeof draftSchema>;

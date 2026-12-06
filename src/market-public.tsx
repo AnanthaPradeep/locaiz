@@ -4,6 +4,10 @@ import { PdpLayout } from "./pdp-layout";
 import { PdpDescription, PdpDetailNav, PdpFacts, PdpGalleryControls, PdpSection } from "./pdp-content";
 import { VariantRestock } from "./restock-alerts";
 import { VariantComparison } from "./variant-comparison-dialog";
+import { OfferComparison } from "./offer-comparison-dialog";
+import { buyingQuantity, offerEnquiryHref } from "./offer-comparison";
+import { publishedVariantOffers } from "./published-buying-offers";
+import { intentParams, parseIntent } from "./buyer-intent";
 import { FulfilmentDetails } from "./fulfilment-details";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { findRegionalCraft, regionalDirectoryHref, regionalRequestHref } from "./regional-crafts";
@@ -217,12 +221,13 @@ export function PublishedProduct({ id }: { id: string }) {
   useEffect(() => {
     if (viewer && published) void marketClient?.rpc("record_product_view", {product:id}).then(() => undefined);
   }, [viewer,published,id]);
+  const variant = product.data?.sourcing_variants.find(entry=>entry.id===params.get("sku")) ?? product.data?.sourcing_variants[0];
   const offers = useQuery({
-    queryKey: ["market", "public-product-offers", id],
-    queryFn: () => publishedCatalogue(marketClient!).offers({ productId: id }),
-    enabled: !!marketClient && !!product.data,
+    queryKey: ["market", "public-product-offers", id, variant?.id],
+    queryFn: () => publishedVariantOffers(id,variant!.id),
+    enabled: !!marketClient && !!variant,
   });
-  if (product.isPending || (product.data && offers.isPending))
+  if (product.isPending)
     return (
       <Page title="Product">
         <p role="status">Loading published product</p>
@@ -243,7 +248,6 @@ export function PublishedProduct({ id }: { id: string }) {
         <Link to="/shop">Back to Shop</Link>
       </Page>
     );
-  const variant = item.sourcing_variants.find(entry=>entry.id===params.get("sku")) ?? item.sourcing_variants[0];
   function selectVariant(idToSelect:string) {
     const next=new URLSearchParams(params);
     next.set("item",id);
@@ -251,8 +255,11 @@ export function PublishedProduct({ id }: { id: string }) {
     next.delete("restocked");
     setParams(next,{replace:true});
   }
-  const selectedOffers = offers.data?.items.filter(offer=>offer.variant_id===variant?.id) ?? [];
-  const maker = selectedOffers[0]?.sourcing_businesses.name ?? offers.data?.items[0]?.sourcing_businesses.name;
+  const selectedOffers = offers.data?.items ?? [];
+  const maker = selectedOffers[0]?.sourcing_businesses.name;
+  const intent=parseIntent(params);
+  const initialQuantity=buyingQuantity(params.get("qty")) ?? 1;
+  const comparison=offers.isError ? [] : offers.data?.comparison ?? [];
   const prices = selectedOffers.filter(offer=>offer.unit_price_minor!==null);
   const specs = Object.entries(variant?.specifications ?? {}).flatMap(([label,value])=>
     typeof value==="string" || typeof value==="number" ? [[label,String(value)] as const] : []);
@@ -300,9 +307,16 @@ export function PublishedProduct({ id }: { id: string }) {
         </PdpSection>}
         </>} />
       <section className="commerce-buying">
-        <h2>Where &amp; how to buy</h2>
+        <div className="pdp-offer-heading">
+          <h2>Where &amp; how to buy</h2>
+          {variant && <OfferComparison key={variant.id} productName={item.name} variantName={variant.name}
+            offers={comparison} initialQuantity={initialQuantity} destination={intent.country}
+            refresh={()=>offers.refetch({throwOnError:true})}
+            enquiry={(offer,requested)=>offerEnquiryHref(offer,id,variant.id,requested,intentParams(intent))} />}
+        </div>
         {offers.isError && <button type="button" className="outline" onClick={()=>void offers.refetch()}>Retry offers</button>}
-        {offers.isSuccess && !selectedOffers.length && <p>No published offers are available for this variant.</p>}
+        {variant && offers.isPending && <p role="status">Checking published offers</p>}
+        {(!variant || offers.isSuccess) && !selectedOffers.length && <p>No published offers are available for this variant.</p>}
         <div className="pdp-offer-grid">{selectedOffers.map((offer) => (
           <article className="record" key={offer.id}>
             <h3>
@@ -317,10 +331,10 @@ export function PublishedProduct({ id }: { id: string }) {
             </p>
             <p>{offer.sourcing_businesses.name} · {offer.lead_days==null ? "Lead time unconfirmed" : offer.lead_days+" day lead time"}</p>
             <FulfilmentDetails shippingCountries={offer.shipping_countries} pickup={Boolean(offer.pickup_id)} compact />
-            {item.owner_business_id && (
+            {comparison.find(entry=>entry.id===offer.id && entry.accepting) && variant && (
               <Link
                 className="outline"
-                to={"/account/journey?" + new URLSearchParams({supplier:item.owner_business_id,product:item.id,variant:offer.variant_id})}
+                to={offerEnquiryHref({id:offer.id,supplier:offer.sourcing_businesses.id},id,variant.id,initialQuantity,intentParams(intent))}
               >
                 Enquire about this variant
               </Link>

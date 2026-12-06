@@ -1,0 +1,106 @@
+﻿import { useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { Link } from "react-router-dom";
+import { formatMinor } from "./sourcing/catalog";
+import { buyingQuantity, offerAmount, type BuyingOffer } from "./offer-comparison";
+
+type OfferComparisonProps = {
+  productName:string; variantName:string; offers:BuyingOffer[]; initialQuantity:number;
+  destination:string; demo?:boolean;
+  enquiry:(offer:BuyingOffer, quantity:number)=>string;
+  nearby?:(quantity:number)=>string|undefined;
+  refresh?:()=>Promise<unknown>;
+};
+
+function OfferComparisonBody({productName,variantName,offers,initialQuantity,destination,demo,enquiry,nearby}:OfferComparisonProps) {
+  const [quantityText,setQuantityText]=useState(String(initialQuantity));
+  const [selected,setSelected]=useState(()=>offers.slice(0,3).map(offer=>offer.id));
+  const quantity=buyingQuantity(quantityText);
+  const cards=selected.flatMap(id=>offers.find(offer=>offer.id===id) ?? []);
+  const stock=quantity===null ? undefined : nearby?.(quantity);
+  return <>
+    <p>{productName} · {variantName}{demo && " · Demo offers"}</p>
+    <label className="offer-compare-quantity">Requested quantity
+      <input type="number" min={1} max={1000000} step={1} value={quantityText}
+        onChange={event=>setQuantityText(event.target.value)} aria-invalid={quantity===null} />
+    </label>
+    {quantity===null && <p role="status">Enter a whole quantity from 1 to 1,000,000.</p>}
+    {offers.length>3 && <fieldset className="offer-picks">
+      <legend>Choose up to three offers</legend>
+      {offers.map(offer=><label key={offer.id}>
+        <input type="checkbox" checked={selected.includes(offer.id)}
+          disabled={selected.length===3 && !selected.includes(offer.id)}
+          onChange={event=>setSelected(current=>event.target.checked ? [...current,offer.id] : current.filter(id=>id!==offer.id))} />
+        {" "+offer.name+" · "+offer.method}
+      </label>)}
+    </fieldset>}
+    {cards.length<2 && <p role="status">Select at least two offers to compare.</p>}
+    {new Set(cards.map(offer=>offer.currency)).size>1 && <p>Prices not directly comparable across currencies.</p>}
+    {stock && <p><Link to={stock}>Check nearby stock for this variant</Link></p>}
+    <div className="offer-comparison-grid">
+      {cards.map(offer=>{
+        const {eligibility,tier,subtotal,tiers}=offerAmount(offer,quantity);
+        return <article className="record offer-comparison-card" key={offer.id}>
+          <h3>{offer.name}</h3>
+          <p>{offer.location || "Location not provided"} · {offer.method}</p>
+          <dl>
+            <dt>Minimum order</dt><dd>{offer.moq} units{offer.maximum!=null && " · Maximum "+offer.maximum}</dd>
+            <dt>Eligibility</dt><dd>{eligibility==="below" ? "MOQ not met" : eligibility==="above" ? "Above maximum quantity" :
+              eligibility==="eligible" ? "Quantity within offer limits" : "Enter a valid quantity"}</dd>
+            <dt>Unit price</dt><dd>{tier ? formatMinor(tier.minor,offer.currency)+" per unit · "+tier.quantity+"+ units" :
+              eligibility==="eligible" ? "Quote required" : "Unavailable at this quantity"}</dd>
+            <dt>Items subtotal</dt><dd>{subtotal===null ? "Unavailable" : formatMinor(subtotal,offer.currency)}</dd>
+            <dt>Production lead time</dt><dd>{offer.leadDays==null ? "Lead time not confirmed" : offer.leadDays+" days"}</dd>
+            <dt>Pickup</dt><dd>{offer.pickup ? "Pickup offered · "+offer.pickup : "Pickup not confirmed"}</dd>
+            <dt>Shipping</dt><dd>{!destination ? "Shipping destination not selected" : offer.shipping.includes(destination) ?
+              "Supplier lists "+destination : "Ask supplier about delivery to "+destination}. Shipping quote pending.</dd>
+          </dl>
+          {tiers.length>1 && <details className="pdp-disclosure">
+            <summary>View all price tiers</summary>
+            <ul>{tiers.map(entry=><li key={entry.quantity}>{entry.quantity}+ units — {formatMinor(entry.minor,offer.currency)} per unit</li>)}</ul>
+          </details>}
+          {offer.accepting===false ? <p>Supplier enquiries are not available for this offer.</p> :
+            quantity!==null && <Link className="button" to={enquiry(offer,quantity)}>
+              {eligibility==="eligible" && (offer.custom || !tier) ? "Request a quote" : "Ask supplier"}
+            </Link>}
+        </article>;
+      })}
+    </div>
+    <p className="muted">Items subtotals exclude shipping, tax and duty. Pickup and stock require confirmation.</p>
+  </>;
+}
+
+export function OfferComparison(props:OfferComparisonProps) {
+  const [open,setOpen]=useState(false);
+  const [refreshStatus,setRefreshStatus]=useState<"ready"|"checking"|"failed">("ready");
+  async function refresh() {
+    if (!props.refresh) return;
+    setRefreshStatus("checking");
+    try {
+      await props.refresh();
+      setRefreshStatus("ready");
+    } catch {
+      setRefreshStatus("failed");
+    }
+  }
+  if(props.offers.length<2 && !open) return null;
+  return <Dialog.Root open={open} onOpenChange={next=>{
+    setOpen(next);
+    if (next) void refresh();
+  }}>
+    <Dialog.Trigger className="outline">Compare offers</Dialog.Trigger>
+    <Dialog.Portal>
+      <Dialog.Overlay className="overlay" />
+      <Dialog.Content className="dialog offer-comparison-dialog">
+        <div className="variant-comparison-heading"><Dialog.Title>Compare offers</Dialog.Title>
+          <Dialog.Close className="outline">Close</Dialog.Close></div>
+        <Dialog.Description>Review supplier terms for the selected variant.</Dialog.Description>
+        {refreshStatus==="checking" ? <p role="status">Checking current offers</p> :
+          refreshStatus==="failed" ? <><p role="alert">Current offers could not be checked.</p>
+            <button className="outline" onClick={()=>void refresh()}>Retry offers</button></> :
+          props.offers.length<2 ? <p role="status">Fewer than two offers are currently available.</p> :
+          open && <OfferComparisonBody {...props} />}
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
+}
