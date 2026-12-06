@@ -124,6 +124,8 @@ export function ProductQuestions({product,variant,variantName,category,recipient
   const [page,setPage]=useState(0);
   const query=useQuery({
     enabled:!demo,
+    refetchOnMount:"always",
+    refetchOnWindowFocus:"always",
     queryKey:["market","product-qa-public",product,variant,search,topic,page],
     queryFn:async()=>{
       const {data,error}=await marketClient!.rpc("read_product_qa",{p_product:product,p_variant:variant,p_topic:topic,p_search:search,p_page:page});
@@ -147,6 +149,7 @@ export function ProductQuestions({product,variant,variantName,category,recipient
       </div>
       {!demo && query.isPending && <p role="status">Loading product questions</p>}
       {!demo && query.isError && <button className="outline" onClick={()=>void query.refetch()}>Retry product questions</button>}
+      {!demo && query.isSuccess && <button className="outline" type="button" disabled={query.isFetching} onClick={()=>void query.refetch()}>Refresh questions</button>}
       {rows?.length===0 && <p role="status">{search || topic ? "No questions match your search." : "No published questions for this variant yet."}</p>}
       {rows?.slice(0,10).map(q=><article className="record market-stack" key={q.id}>
         <p>{topicName(q.topic)} · {q.scope==="all_variants" ? "All variants" : q.scope==="offer" ?

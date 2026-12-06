@@ -120,6 +120,7 @@ test("@market private product questions require explicit scoped publication",asy
     expect((await update(extra,"publish",{version:2,confirmed:true})).error).toBeNull();
   }
   await page.goto(listing);
+  await page.reload();
   await page.getByRole("button",{name:"Questions about this variant?"}).click();
   await expect(panel.getByText(publicQuestion,{exact:true})).toBeVisible();
   await expect(panel.getByText(/Answered by seller · Delivery Browser Maker/)).toBeVisible();

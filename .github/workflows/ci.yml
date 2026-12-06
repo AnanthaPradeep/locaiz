@@ -107,5 +107,11 @@ jobs:
             test-results/**/landed-cost-*.png
             test-results/**/product-qa-connected-*.png
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: connected-product-qa-failure
+          path: test-results/product-qa-*/error-context.md
+          if-no-files-found: ignore
       - if: always()
         run: supabase stop
