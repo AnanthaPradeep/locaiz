@@ -36,6 +36,7 @@ const Stock = lazy(() =>
   import("./stock/screens").then((module) => ({ default: module.StockScreen })),
 );
 const BuyingTimeline = lazy(() => import("./buying-timeline"));
+const SavedOffersPage = lazy(() => import("./saved-buying-offers"));
 const BulkBuying = lazy(() => import("./bulk-buying"));
 const SourcingAssistant = lazy(() => import("./sourcing-assistant-screen"));
 const BuyerSellerJourney = lazy(() => import("./buyer-seller-journey"));
@@ -144,6 +145,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="/listing/:section/:id" element={<Marketplace />} />
               <Route path="/:section" element={<Marketplace />} />
               <Route path="/account/buying-journey" element={<BuyingTimeline />} />
+              {marketClient && <Route path="/account/saved-offers" element={<SavedOffersPage />} />}
               <Route path="/account/bulk-buying" element={<BulkBuying />} />
               <Route path="/care/live" element={<CareLive />} />
               <Route path="/sourcing-assistant" element={<SourcingAssistant />} />

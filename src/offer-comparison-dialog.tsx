@@ -3,6 +3,8 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "react-router-dom";
 import { formatMinor } from "./sourcing/catalog";
 import { buyingQuantity, offerAmount, type BuyingOffer } from "./offer-comparison";
+import { useMarketSession } from "./market-account";
+import { SaveOfferReview,saveOfferHref } from "./saved-buying-offers";
 
 type OfferComparisonProps = {
   productName:string; variantName:string; offers:BuyingOffer[]; initialQuantity:number;
@@ -10,9 +12,13 @@ type OfferComparisonProps = {
   enquiry:(offer:BuyingOffer, quantity:number)=>string;
   nearby?:(quantity:number)=>string|undefined;
   refresh?:()=>Promise<unknown>;
+  initiallyOpen?:boolean;
+  saveContext?:{product:string;variant:string};
 };
 
-function OfferComparisonBody({productName,variantName,offers,initialQuantity,destination,demo,enquiry,nearby}:OfferComparisonProps) {
+function OfferComparisonBody({productName,variantName,offers,initialQuantity,destination,demo,enquiry,nearby,saveContext}:OfferComparisonProps) {
+  const session=useMarketSession();
+  const [saveId,setSaveId]=useState<string>();
   const [quantityText,setQuantityText]=useState(String(initialQuantity));
   const [selected,setSelected]=useState(()=>offers.slice(0,3).map(offer=>offer.id));
   const quantity=buyingQuantity(quantityText);
@@ -63,15 +69,23 @@ function OfferComparisonBody({productName,variantName,offers,initialQuantity,des
             quantity!==null && <Link className="button" to={enquiry(offer,quantity)}>
               {eligibility==="eligible" && (offer.custom || !tier) ? "Request a quote" : "Ask supplier"}
             </Link>}
+          {saveContext && quantity!==null && (session ? <button type="button" className="outline"
+            aria-expanded={saveId===offer.id} onClick={()=>setSaveId(saveId===offer.id ? undefined : offer.id)}>
+            {saveId===offer.id ? "Close save review" : "Save offer"}
+          </button> : session===null && <Link className="outline"
+            to={saveOfferHref({...saveContext,id:offer.id,supplier:offer.supplier,quantity})}>Sign in to save</Link>)}
         </article>;
       })}
     </div>
+    {saveContext && session && quantity!==null && cards.filter(offer=>offer.id===saveId).map(offer=>
+      <SaveOfferReview key={offer.id+":"+quantity} user={session.user.id}
+        candidate={{...saveContext,id:offer.id,supplier:offer.supplier,quantity}} />)}
     <p className="muted">Items subtotals exclude shipping, tax and duty. Pickup and stock require confirmation.</p>
   </>;
 }
 
 export function OfferComparison(props:OfferComparisonProps) {
-  const [open,setOpen]=useState(false);
+  const [open,setOpen]=useState(Boolean(props.initiallyOpen && props.offers.length>=2));
   const [refreshStatus,setRefreshStatus]=useState<"ready"|"checking"|"failed">("ready");
   async function refresh() {
     if (!props.refresh) return;

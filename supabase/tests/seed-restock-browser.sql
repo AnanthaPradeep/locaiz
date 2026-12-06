@@ -33,3 +33,12 @@ values
 insert into public.sourcing_price_tiers(offer_id,quantity,unit_price_minor) values
  ('30000000-0000-4000-8000-000000000091',25,20500),
  ('30000000-0000-4000-8000-000000000091',50,19000);
+insert into public.sourcing_products(id,name,category_id,owner_business_id,publication_state)
+values ('market-saved-offer-browser','CI Saved Offer Cups','market-handmade','30000000-0000-4000-8000-000000000089','published');
+insert into public.sourcing_variants(product_id,id,name)
+values ('market-saved-offer-browser','STANDARD','Standard');
+insert into public.sourcing_offers(id,product_id,variant_id,business_id,method,currency,unit_price_minor,minimum_quantity,lead_days,pickup_id,published)
+values
+ ('30000000-0000-4000-8000-000000000095','market-saved-offer-browser','STANDARD','30000000-0000-4000-8000-000000000089','Online retail','INR',22000,10,7,'journey-browser-place',true),
+ ('30000000-0000-4000-8000-000000000096','market-saved-offer-browser','STANDARD','30000000-0000-4000-8000-000000000089','Wholesale','INR',18000,50,10,null,true),
+ ('30000000-0000-4000-8000-000000000097','market-saved-offer-browser','STANDARD','30000000-0000-4000-8000-000000000089','Sample order','INR',25000,1,3,null,true);
