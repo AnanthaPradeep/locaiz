@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { PdpLayout } from "./pdp-layout";
+import { PdpDescription, PdpDetailNav, PdpFacts, PdpGalleryControls, PdpSection } from "./pdp-content";
 import { VariantRestock } from "./restock-alerts";
 import { FulfilmentDetails } from "./fulfilment-details";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -140,12 +141,13 @@ type PublicProduct = {
   description: string;
   owner_business_id: string | null;
   market_media: { object_name: string; alt_text: string }[];
-  sourcing_variants: { id: string; name: string }[];
+  sourcing_variants: { id: string; name: string; specifications: Record<string,unknown> }[];
   sourcing_categories: { name: string };
 };
 function PublishedGallery({item}: {item:PublicProduct}) {
   const [index,setIndex]=useState(0);
   const [failed,setFailed]=useState("");
+  const touchStart=useRef<number|null>(null);
   const image=item.market_media[index];
   const media=useQuery({
     queryKey:["market","public-media",image?.object_name],
@@ -160,19 +162,34 @@ function PublishedGallery({item}: {item:PublicProduct}) {
   }
   return <div className="pdp-photo-stack">
     {src ? <Dialog.Root>
-      <Dialog.Trigger className="commerce-gallery-trigger" aria-label="Enlarge product image">
+      <Dialog.Trigger className="commerce-gallery-trigger" aria-label="Enlarge product image"
+        onKeyDown={event=>{
+          if (item.market_media.length < 2 || !["ArrowLeft","ArrowRight"].includes(event.key)) return;
+          event.preventDefault();
+          move(event.key==="ArrowLeft" ? -1 : 1);
+        }}
+        onTouchStart={event=>{touchStart.current=event.touches[0]?.clientX ?? null;}}
+        onTouchEnd={event=>{
+          const start=touchStart.current;
+          touchStart.current=null;
+          const end=event.changedTouches[0]?.clientX;
+          if (item.market_media.length>1 && start!==null && end!==undefined && Math.abs(end-start)>45)
+            move(end<start ? 1 : -1);
+        }}>
         <img className="detail-image" src={src} alt={alt} width={600} height={450} onError={()=>setFailed(src)} />
       </Dialog.Trigger>
       <Dialog.Portal><Dialog.Overlay className="overlay" /><Dialog.Content className="dialog commerce-gallery">
         <Dialog.Title>{item.name}</Dialog.Title><Dialog.Description>Enlarged product image</Dialog.Description>
-        <img src={src} alt={alt} onError={()=>setFailed(src)} /><Dialog.Close className="outline">Close image</Dialog.Close>
+        <img src={src} alt={alt} onError={()=>setFailed(src)} />
+        {item.market_media.length>1 && <div className="actions">
+          <button className="outline" onClick={()=>move(-1)}>Previous photo</button>
+          <button className="outline" onClick={()=>move(1)}>Next photo</button>
+        </div>}
+        <Dialog.Close className="outline">Close image</Dialog.Close>
       </Dialog.Content></Dialog.Portal>
     </Dialog.Root> : <div className="record pdp-image-placeholder" role="status">{image && media.isPending ? "Loading product image" : "Product image unavailable"}</div>}
-    {item.market_media.length>1 && <div className="actions">
-      <button className="outline" type="button" onClick={()=>move(-1)} aria-label="Previous gallery image">‹</button>
-      <span>Image {index+1} of {item.market_media.length}</span>
-      <button className="outline" type="button" onClick={()=>move(1)} aria-label="Next gallery image">›</button>
-    </div>}
+    <PdpGalleryControls index={index} count={item.market_media.length} select={setIndex} move={move}
+      thumbnail={position=><Media path={item.market_media[position].object_name} alt="" />} />
   </div>;
 }
 export function PublishedProduct({ id }: { id: string }) {
@@ -184,7 +201,7 @@ export function PublishedProduct({ id }: { id: string }) {
       const { data, error } = await marketClient!
         .from("sourcing_products")
         .select(
-          "id,name,description,owner_business_id,market_media(object_name,alt_text),sourcing_variants(id,name),sourcing_categories(name)",
+          "id,name,description,owner_business_id,market_media(object_name,alt_text),sourcing_variants(id,name,specifications),sourcing_categories(name)",
         )
         .eq("id", id)
         .eq("publication_state", "published")
@@ -226,6 +243,11 @@ export function PublishedProduct({ id }: { id: string }) {
       </Page>
     );
   const variant = item.sourcing_variants.find(entry=>entry.id===params.get("sku")) ?? item.sourcing_variants[0];
+  const selectedOffers = offers.data?.items.filter(offer=>offer.variant_id===variant?.id) ?? [];
+  const maker = selectedOffers[0]?.sourcing_businesses.name ?? offers.data?.items[0]?.sourcing_businesses.name;
+  const prices = selectedOffers.filter(offer=>offer.unit_price_minor!==null);
+  const specs = Object.entries(variant?.specifications ?? {}).flatMap(([label,value])=>
+    typeof value==="string" || typeof value==="number" ? [[label,String(value)] as const] : []);
   return (
     <Page title={item.name} customHeading>
       <Link className="text-link" to="/shop">Back to Shop</Link>
@@ -233,6 +255,10 @@ export function PublishedProduct({ id }: { id: string }) {
         purchase={<div className="pdp-purchase-controls">
         <span className="eyebrow">{item.sourcing_categories?.name}</span>
         <h1>{item.name}</h1>
+        {maker && <p className="pdp-maker">{maker}</p>}
+        <p className="pdp-offer-summary">{prices.length===1 && selectedOffers.length===1
+          ? formatMinor(prices[0].unit_price_minor!,prices[0].currency) + " per unit"
+          : prices.length ? "See offer prices" : "Quote required"}</p>
         {variant ? <>
           <label>Variant
             <select aria-label="Variant" value={variant.id} onChange={event=>{
@@ -248,19 +274,32 @@ export function PublishedProduct({ id }: { id: string }) {
           <VariantRestock key={JSON.stringify([id,variant.id])} product={id} variant={variant.id} label={variant.name}
             fromNotification={params.get("restocked")==="1"} />
         </> : <p>Confirm price and availability with the supplier.</p>}
-        {item.owner_business_id && (
-          <Link className="outline" to={"/supplier/" + item.owner_business_id}>
-            Supplier Trust Passport
-          </Link>
-        )}
-        {item.owner_business_id && <Link className="outline" to={"/account/journey?" + new URLSearchParams({supplier:item.owner_business_id,product:item.id,...(variant ? {variant:variant.id} : {})})}>Start product enquiry</Link>}
+        {item.owner_business_id && <div className="actions">
+          <Link className="button" to={"/account/journey?" + new URLSearchParams({supplier:item.owner_business_id,product:item.id,...(variant ? {variant:variant.id} : {})})}>Start product enquiry</Link>
+          <Link className="outline" to={"/supplier/" + item.owner_business_id}>Supplier Trust Passport</Link>
+        </div>}
         </div>}
         details={<>
-        {item.description && <section className="record"><h2>Description</h2><p>{item.description}</p></section>}
-        <h2>Choose how to buy</h2>
+        <PdpDetailNav sections={[
+          ...(item.description ? [["pdp-description","Description"]] as const : []),
+          ...(specs.length ? [["pdp-specifications","Specifications"]] as const : []),
+          ...(selectedOffers.length ? [["pdp-delivery","Delivery & pickup"]] as const : []),
+        ]} />
+        {item.description && <PdpSection id="pdp-description" title="Description"><PdpDescription text={item.description} /></PdpSection>}
+        {!!specs.length && <PdpSection id="pdp-specifications" title="Product specifications"><PdpFacts facts={specs} /></PdpSection>}
+        {!!selectedOffers.length && <PdpSection id="pdp-delivery" title="Delivery & pickup">
+          <p>Delivery and pickup terms depend on the selected supplier offer.</p>
+          {selectedOffers.map(offer=><details className="pdp-disclosure" key={offer.id}>
+            <summary>{offer.method} delivery terms</summary>
+            <FulfilmentDetails productionDays={offer.lead_days} shippingCountries={offer.shipping_countries} pickup={Boolean(offer.pickup_id)} />
+          </details>)}
+        </PdpSection>}
+        </>} />
+      <section className="commerce-buying">
+        <h2>Where &amp; how to buy</h2>
         {offers.isError && <button type="button" className="outline" onClick={()=>void offers.refetch()}>Retry offers</button>}
-        {offers.isSuccess && !offers.data.total && <p>No published offers are available for this product.</p>}
-        {offers.data?.items.map((offer) => (
+        {offers.isSuccess && !selectedOffers.length && <p>No published offers are available for this variant.</p>}
+        <div className="pdp-offer-grid">{selectedOffers.map((offer) => (
           <article className="record" key={offer.id}>
             <h3>
               {item.sourcing_variants.find((v) => v.id === offer.variant_id)
@@ -272,7 +311,8 @@ export function PublishedProduct({ id }: { id: string }) {
                 ? "Quote required"
                 : formatMinor(offer.unit_price_minor, offer.currency)}
             </p>
-            <FulfilmentDetails productionDays={offer.lead_days} shippingCountries={offer.shipping_countries} pickup={Boolean(offer.pickup_id)} />
+            <p>{offer.sourcing_businesses.name} · {offer.lead_days==null ? "Lead time unconfirmed" : offer.lead_days+" day lead time"}</p>
+            <FulfilmentDetails shippingCountries={offer.shipping_countries} pickup={Boolean(offer.pickup_id)} compact />
             {item.owner_business_id && (
               <Link
                 className="outline"
@@ -282,8 +322,8 @@ export function PublishedProduct({ id }: { id: string }) {
               </Link>
             )}
           </article>
-        ))}
-        </>} />
+        ))}</div>
+      </section>
       {item.owner_business_id && <PublicReviews business={item.owner_business_id} product={item.id} />}
     </Page>
   );

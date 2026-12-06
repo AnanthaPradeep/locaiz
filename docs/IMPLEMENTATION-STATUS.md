@@ -185,3 +185,5 @@ See [Sourcing brief revisions](SOURCING-BRIEF-REVISIONS.md) for version history,
 The connected order conversation supports jointly agreed changes with immutable proposals and amendments, completed-unit protection, effective totals and allocation-specific ready dates. Demo Mode shows an illustrative allocation.
 
 See [Variant restock alerts](VARIANT-RESTOCK-ALERTS.md) for exact-SKU alerts, connected eligibility, and the public demo simulation.
+
+See [PDP V3](PDP-V3.md) for the current product presentation and [responsive QA](PRODUCT-DETAIL-RESPONSIVE-QA.md).

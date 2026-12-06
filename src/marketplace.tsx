@@ -33,6 +33,7 @@ import { Missing, Page } from "./page";
 import { stockEnabled, stockPath } from "./stock/config";
 import { availableCartUnits, productSourcing, retailVariants, togetherListing } from "./product-commerce";
 import { PdpLayout } from "./pdp-layout";
+import { PdpDetailNav, PdpFacts, PdpGalleryControls, PdpSection } from "./pdp-content";
 import { recommendProducts } from "./pdp-recommendations";
 import { recentProducts } from "./recent-history";
 import { HomeCollection } from "./home-collection";
@@ -536,8 +537,8 @@ function ListingDetail({ item }: { item: Listing }) {
     );
     setMessage("Sample booking saved.");
   }
-  const gallery = visiblePhoto ? (
-          <div className={shop ? "pdp-photo-stack" : undefined}>
+  const gallery = <div className={shop ? "pdp-photo-stack" : undefined}>
+    {visiblePhoto ? <>
             <Dialog.Root>
               <Dialog.Trigger className="commerce-gallery-trigger" aria-label="Enlarge product image"
                 onKeyDown={(event) => {
@@ -577,20 +578,17 @@ function ListingDetail({ item }: { item: Listing }) {
                 </Dialog.Content>
               </Dialog.Portal>
             </Dialog.Root>
-            {variant.photos.length > 1 && (
-              <div className={shop ? "actions pdp-gallery-controls" : "actions"}>
-                {shop && <button type="button" className="outline" onClick={() => movePhoto(-1)} aria-label="Previous gallery image">‹</button>}
+            {!shop && variant.photos.length > 1 && (
+              <div className="actions">
                 {variant.photos.map((image, index) => (
                   <button key={image} className="outline" onClick={() => setPhotoIndex(index)} aria-pressed={photoIndex === index}>
                     <img className="commerce-thumbnail" src={asset(`images/${image}.webp`)} alt="" loading="lazy" />
                     <span>Photo {index + 1}</span>
                   </button>
                 ))}
-                {shop && <button type="button" className="outline" onClick={() => movePhoto(1)} aria-label="Next gallery image">›</button>}
               </div>
             )}
-          </div>
-        ) : (
+          </> : (
           <div className={shop ? "feature pdp-image-placeholder" : "feature"}>
             <span className="eyebrow">LOCAIZ DEMO</span>
             <h2>{shop ? "Product image unavailable" : item.category}</h2>
@@ -600,9 +598,14 @@ function ListingDetail({ item }: { item: Listing }) {
                 : "Sample provider listing."}
             </p>
           </div>
-        );
+        )}
+        {shop && <PdpGalleryControls index={photoIndex} count={variant.photos.length} select={setPhotoIndex} move={movePhoto}
+          thumbnail={index=><img className="commerce-thumbnail" src={asset(`images/${variant.photos[index]}.webp`)}
+            alt="" loading="lazy" onError={event=>{event.currentTarget.hidden=true;}} />} />}
+    </div>;
   const purchase = <div className={shop ? "pdp-purchase-controls" : "record detail-actions"}>
-          {shop && <><span className="eyebrow">{item.category}</span><h1>{item.name}</h1></>}
+          {shop && <><span className="eyebrow">{item.category}</span><h1>{item.name}</h1>
+            {item.detail && <p className="pdp-maker">{item.detail}</p>}</>}
           {item.section === "shop" && item.quoteOnly && <><h2>Request a quote</h2><Link className="button" to={`/connect?kind=Manufacturing&product=${encodeURIComponent(item.name)}`}>Request quotation</Link></>}
           {item.section === "shop" && !item.quoteOnly && (
             <>
@@ -865,35 +868,28 @@ function ListingDetail({ item }: { item: Listing }) {
           <p role="status">{message}</p>
         </div>;
   const details = <>
-    {item.specifications && <nav className="actions" aria-label="Product detail sections">
-      {[["pdp-description","Description"],["pdp-specifications","Specifications"]].map(([id,label])=>
-        <button type="button" className="outline" key={id} onClick={()=>{
-          const section=document.getElementById(id);
-          if (!section) return;
-          section.focus({preventScroll:true});
-          const pane = section.closest<HTMLElement>(
-            '.pdp-layout[data-scroll-purchase="true"] .pdp-information, .pdp-layout[data-bounded="true"][data-scroll-purchase="false"] .pdp-details-scroll',
-          );
-          if (pane) {
-            pane.scrollTop += section.getBoundingClientRect().top - pane.getBoundingClientRect().top - pane.clientTop - 8;
-          } else {
-            section.scrollIntoView({block:"start"});
-          }
-        }}>{label}</button>)}
-    </nav>}
+    <PdpDetailNav sections={[
+      ["pdp-description","Description"],
+      ...(item.specifications ? [["pdp-specifications","Specifications"]] as const : []),
+      ["pdp-passport","Product Passport"],
+      ["pdp-delivery","Delivery & pickup"],
+    ]} />
+    <PdpSection id="pdp-description" title="Description">
+      <p>{[item.detail, ...Object.values(item.specifications ?? {})].filter(Boolean).join(" · ") || item.category}</p>
+    </PdpSection>
+    {item.specifications && <PdpSection id="pdp-specifications" title="Product specifications">
+      <PdpFacts facts={Object.entries(item.specifications)} />
+    </PdpSection>}
+    <PdpSection id="pdp-passport" title="Product passport">
+      <PdpFacts facts={[
+        ...(item.detail ? [["Brand",item.detail]] as const : []),
+        ["Origin and provenance","Demo product record · Manufacturer and country of origin unverified"],
+        ["Warranty","12-month sample warranty on standard retail offer"],
+      ]} />
+    </PdpSection>
     <PdpBuyingOptions item={item} variantId={variant.id} label={variant.label} quantity={quantity}
       retailAvailable={variant.stock>0 && !item.quoteOnly} nearbyProduct={nearbyProduct} canSource={!!supplierOffers.length || !!item.quoteOnly} />
-    {item.specifications && <section className="record" aria-labelledby="pdp-description">
-      <h2 id="pdp-description" tabIndex={-1}>Description</h2>
-      <p>{item.detail} · {Object.values(item.specifications).join(" · ")}</p>
-    </section>}
-    <section className="record market-stack" aria-label="Product passport">
-      <h2>Product passport</h2>
-      <dl><dt>Brand</dt><dd>{item.detail}</dd><dt>Model</dt><dd>{item.id.toUpperCase()}</dd>
-        <dt>Origin and provenance</dt><dd>Demo product record · Manufacturer and country of origin unverified</dd>
-        <dt>Warranty</dt><dd>12-month sample warranty on standard retail offer</dd></dl>
-      {item.specifications && <><h3 id="pdp-specifications" tabIndex={-1}>Product specifications</h3><dl>{Object.entries(item.specifications).map(([label,value])=>
-        <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></>}
+    <div className="record pdp-section">
       <div className="actions">
         {!nearbyProduct && <Link className="outline" to="/nearby">Find local pickup</Link>}
         <Link className="outline" to="/together">Find group purchases</Link>
@@ -901,7 +897,7 @@ function ListingDetail({ item }: { item: Listing }) {
         <Link className="outline" to="/care">Find repair services</Link>
         <Link className="outline" to={`/account/compare?first=${item.id}`}>Compare products</Link>
       </div>
-    </section>
+    </div>
   </>;
   return (
     <Page title={item.name} label={item.category} intro={item.detail} customHeading={shop}>
@@ -922,7 +918,7 @@ function ListingDetail({ item }: { item: Listing }) {
         <section className="commerce-buying">
           <h2>Where &amp; how to buy</h2>
           <p className="muted">Sample suppliers and prices. Pickup and stock availability require confirmation.</p>
-          <div className="product-grid">
+          <div className="pdp-offer-grid">
             {supplierOffers.map((offer) => {
               const supplier = suppliers.find((entry) => entry.id === offer.supplierId);
               if (!supplier) return null;

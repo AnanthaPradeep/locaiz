@@ -25,6 +25,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: pdp-v3-responsive
+          path: test-results/**/pdp-v3-*.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: playwright-report
