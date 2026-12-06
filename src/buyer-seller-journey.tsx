@@ -4,8 +4,8 @@ import { ReviewPurchase } from "./market-reviews";
 import { SupplierQuoteTable } from "./supplier-quote-table";
 import { evaluateQuote } from "./quote-evaluation";
 import { formatMinor } from "./sourcing/catalog";
-import { publishedCatalogue } from "./sourcing/repository";
-import { buyingQuantity } from "./offer-comparison";
+import { reviewBuyingOffer } from "./saved-offers-api";
+import { buyingQuantity,offerAmount } from "./offer-comparison";
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import {
   useInfiniteQuery,
@@ -114,14 +114,15 @@ function Requirement({
     queryKey:["market","enquiry-offer",offerId,offerSupplier,context.product,context.variant],
     enabled:validOffer,
     refetchOnMount:"always",
+    refetchOnWindowFocus:false,
     queryFn:async()=>{
-      const result=await publishedCatalogue(marketClient!).offers({
-        offerId:offerId!,productId:context.product!,variantId:context.variant!,businessId:offerSupplier!,verifiedOnly:true,
-      });
-      return result.items[0] ?? null;
+      const result=await reviewBuyingOffer(offerId!);
+      return result?.terms.accepting && result.terms.product===context.product &&
+        result.terms.variant===context.variant && result.terms.supplier===offerSupplier ? result : null;
     },
   });
-  const selectedOffer=offerQuery.data;
+  const selectedOffer=offerQuery.data?.terms;
+  const currentAmount=selectedOffer ? offerAmount(selectedOffer,enquiryQuantity) : undefined;
   const values = saved?.fields;
   const selectedDesignId = saved?.designId ?? designId;
   const validDesign = Boolean(selectedDesignId && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(selectedDesignId));
@@ -233,9 +234,12 @@ function Requirement({
         id = data as string;
       } else if (offerId) {
         const {data,error}=await marketClient!.rpc("journey_submit_offer",{
-          payload:{...payload,offer:offerId,offerSupplier},
+          payload:{...payload,offer:offerId,offerSupplier,offerVersion:offerQuery.data?.version},
         });
-        if(error) throw error;
+        if(error){
+          if(error.message.includes("Current offer terms changed")) await offerQuery.refetch();
+          throw error;
+        }
         id=data as string;
       } else {
         id = await action("submit_rfq", payload);
@@ -324,12 +328,16 @@ function Requirement({
     >
       <summary>{design.data ? "Request a quote for " + design.data.name : reorderId ? "Reorder this design" : "Send a request for quotation"}</summary>
       {selectedOffer && <section className="record journey-stack" aria-label="Selected supplier offer">
-        <h3>{selectedOffer.sourcing_businesses.name}</h3>
-        <p>{selectedOffer.method} · SKU {selectedOffer.variant_id} · Minimum order {selectedOffer.minimum_quantity} units</p>
-        {enquiryQuantity!==null && enquiryQuantity<selectedOffer.minimum_quantity &&
+        <h3>{selectedOffer.name}</h3>
+        <p>{selectedOffer.method} · SKU {selectedOffer.variant} · Minimum order {selectedOffer.moq} units</p>
+        {enquiryQuantity!==null && enquiryQuantity<selectedOffer.moq &&
           <p>MOQ not met. Ask whether the supplier can accept {enquiryQuantity} units.</p>}
-        {enquiryQuantity!==null && selectedOffer.maximum_quantity!==null && enquiryQuantity>selectedOffer.maximum_quantity &&
+        {enquiryQuantity!==null && selectedOffer.maximum!=null && enquiryQuantity>selectedOffer.maximum &&
           <p>Above the published maximum. Ask whether the supplier can accept {enquiryQuantity} units.</p>}
+        <p>{currentAmount?.tier ? formatMinor(currentAmount.tier.minor,selectedOffer.currency)+" per unit at this quantity" : "Applied price unavailable"}
+          {" · "}{selectedOffer.leadDays==null ? "Lead time unconfirmed" : selectedOffer.leadDays+" days production lead time"}</p>
+        <p>{selectedOffer.pickupId ? "Pickup offered" : "Pickup not confirmed"}
+          {selectedOffer.shipping.length ? " · Ships to "+selectedOffer.shipping.join(", ") : ""} · Shipping quote pending</p>
         <p>Current offer checked. This enquiry requests terms for your quantity.</p>
       </section>}
       {reorder.data && (
@@ -353,7 +361,7 @@ function Requirement({
       }}>
         <label>
           {t("Requirement title")}
-          <input name="title" defaultValue={values?.title ?? design.data?.name ?? original?.title ?? draft?.description ?? regionalCraft?.craft ?? makerBrief ?? selectedOffer?.sourcing_variants.sourcing_products.name} required minLength={3} maxLength={120} />
+          <input name="title" defaultValue={values?.title ?? design.data?.name ?? original?.title ?? draft?.description ?? regionalCraft?.craft ?? makerBrief ?? selectedOffer?.productName} required minLength={3} maxLength={120} />
         </label>
         {craft && hasCraftBrief && <CraftBriefFields craft={craft} values={values} />}
         <label>
@@ -420,7 +428,7 @@ function Requirement({
         <label>
           <input type="checkbox" name="custom" defaultChecked={saved ? values?.custom === "on" : Boolean(original?.custom ?? draft?.customisation)} /> Custom production required
         </label>
-        {selectedOffer ? <input type="hidden" name="supplier" value={selectedOffer.sourcing_businesses.id} /> : <fieldset>
+        {selectedOffer ? <input type="hidden" name="supplier" value={selectedOffer.supplier} /> : <fieldset>
           <legend>Invite up to five suppliers</legend>
           {suppliers.isPending && <p>Loading suppliers</p>}
           {suppliers.isError && <p role="alert">Unable to load suppliers.</p>}

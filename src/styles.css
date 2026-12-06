@@ -1039,6 +1039,20 @@ progress {
 .offer-picks label { display: block; padding: 5px 0; }
 .pdp-offer-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
 .pdp-offer-heading h2 { margin: 0; }
+.saved-offer-review { display: grid; gap: 10px; min-width: 0; }
+.saved-offer-review :is(h2,h3,p) { margin: 0; overflow-wrap: anywhere; }
+.saved-offer-review-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.saved-offer-review-table :is(th,td) { text-align: start; vertical-align: top; padding: 9px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.saved-offer-review-table small { display: block; color: var(--muted); }
+.saved-offer-review-table th:first-child { width: 28%; }
+.saved-offer-review-table td > span { display: none; }
+@media (max-width: 540px) {
+  .saved-offer-review-table, .saved-offer-review-table tbody { display: block; }
+  .saved-offer-review-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .saved-offer-review-table tbody tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .saved-offer-review-table tbody th { width: auto; grid-column: 1 / -1; padding-top: 14px; }
+  .saved-offer-review-table td > span { display: block; color: var(--muted); font-size: .85rem; margin-bottom: 4px; }
+}
 @media (max-width: 767px) {
   .offer-comparison-dialog { padding: 14px; }
   .offer-comparison-grid { grid-template-columns: minmax(0,1fr); }

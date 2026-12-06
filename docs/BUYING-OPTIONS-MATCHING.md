@@ -5,3 +5,5 @@ Ready-made uses the retail catalogue, supported filters and the selected variant
 Pickup offered is not a stock confirmation. Eligible Nagercoil pilot products and variants can use the existing authenticated request. Shop replies and expiry are read in the existing stock workspace. Stock is not reserved and eligibility alone does not indicate a participating shop has stock.
 
 See [Compare buying offers](OFFER-COMPARISON.md) for exact-variant offer terms and quantity-aware enquiries.
+
+See [Saved buying offers](SAVED-BUYING-OFFERS.md) for account snapshots, current-term rechecks and enquiry continuation.

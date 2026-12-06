@@ -221,11 +221,15 @@ export function PublishedProduct({ id }: { id: string }) {
   useEffect(() => {
     if (viewer && published) void marketClient?.rpc("record_product_view", {product:id}).then(() => undefined);
   }, [viewer,published,id]);
-  const variant = product.data?.sourcing_variants.find(entry=>entry.id===params.get("sku")) ?? product.data?.sourcing_variants[0];
+  const requestedVariant=product.data?.sourcing_variants.find(entry=>entry.id===params.get("sku"));
+  const requestedComparison=params.get("compareOffers")==="1";
+  const missingVariant=requestedComparison && params.has("sku") && !requestedVariant;
+  const variant=requestedVariant ?? (missingVariant ? undefined : product.data?.sourcing_variants[0]);
   const offers = useQuery({
     queryKey: ["market", "public-product-offers", id, variant?.id],
     queryFn: () => publishedVariantOffers(id,variant!.id),
     enabled: !!marketClient && !!variant,
+    refetchOnMount:"always",
   });
   if (product.isPending)
     return (
@@ -253,6 +257,7 @@ export function PublishedProduct({ id }: { id: string }) {
     next.set("item",id);
     next.set("sku",idToSelect);
     next.delete("restocked");
+    next.delete("compareOffers");
     setParams(next,{replace:true});
   }
   const selectedOffers = offers.data?.items ?? [];
@@ -309,14 +314,18 @@ export function PublishedProduct({ id }: { id: string }) {
       <section className="commerce-buying">
         <div className="pdp-offer-heading">
           <h2>Where &amp; how to buy</h2>
-          {variant && <OfferComparison key={variant.id} productName={item.name} variantName={variant.name}
+          {variant && offers.data && (!requestedComparison || offers.isFetchedAfterMount) &&
+            <OfferComparison key={variant.id} productName={item.name} variantName={variant.name}
             offers={comparison} initialQuantity={initialQuantity} destination={intent.country}
             refresh={()=>offers.refetch({throwOnError:true})}
+            initiallyOpen={requestedComparison}
+            saveContext={{product:id,variant:variant.id}}
             enquiry={(offer,requested)=>offerEnquiryHref(offer,id,variant.id,requested,intentParams(intent))} />}
         </div>
         {offers.isError && <button type="button" className="outline" onClick={()=>void offers.refetch()}>Retry offers</button>}
         {variant && offers.isPending && <p role="status">Checking published offers</p>}
         {(!variant || offers.isSuccess) && !selectedOffers.length && <p>No published offers are available for this variant.</p>}
+        {missingVariant && <Link to={"/listing/shop/"+encodeURIComponent(id)}>View available variants</Link>}
         <div className="pdp-offer-grid">{selectedOffers.map((offer) => (
           <article className="record" key={offer.id}>
             <h3>

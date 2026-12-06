@@ -100,6 +100,7 @@ jobs:
           path: |
             test-results/**/project-decision-*.png
             test-results/**/restock-desktop.png
+            test-results/**/saved-offer-*.png
           if-no-files-found: ignore
       - if: always()
         run: supabase stop

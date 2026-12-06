@@ -19,6 +19,7 @@ import type { OrderHandoff } from "./order-delivery";
 import type { Replacement } from "./shortage-resolution";
 import { SavedDesignLibrary } from "./saved-design-library";
 import { savedDesignsHref } from "./saved-designs";
+import { savedOffersHref } from "./saved-offers-api";
 import { savedMakersHref } from "./saved-makers";
 import { SavedMakerList } from "./saved-maker-list";
 import { SourcingProjectWorkspace } from "./sourcing-project-workspace";
@@ -447,6 +448,7 @@ export default function BuyingTimeline() {
             <Link to="/account/journey">Live buyer workspace</Link>
             <Link to="/account/bulk-buying">Bulk buying</Link>
             <Link to={savedDesignsHref}>Saved Designs</Link>
+            <Link to={savedOffersHref}>Saved Offers</Link>
           </>
         )}
       </nav>

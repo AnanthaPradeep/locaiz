@@ -191,3 +191,5 @@ See [PDP V3](PDP-V3.md) for the current product presentation and [responsive QA]
 See [Compare variants](VARIANT-COMPARISON.md) for same-product price, stock, and buying options.
 
 See [Compare buying offers](OFFER-COMPARISON.md) for exact-variant offer terms and quantity-aware enquiries.
+
+See [Saved buying offers](SAVED-BUYING-OFFERS.md) for account snapshots, current-term rechecks and enquiry continuation.

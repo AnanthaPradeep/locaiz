@@ -29,3 +29,5 @@ See [Post-confirmation order changes](POST-CONFIRMATION-CHANGES.md) for the buye
 ## Orders that need attention
 
 See [the buyer and maker Orders views](ORDERS-THAT-NEED-ATTENTION.md) for role-specific tasks and direct links to original forms.
+
+See [Saved buying offers](SAVED-BUYING-OFFERS.md) for account snapshots, current-term rechecks and enquiry continuation.
