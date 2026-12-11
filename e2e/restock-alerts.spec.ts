@@ -67,10 +67,9 @@ test("@market exact-variant restock is durable, concurrent-safe, and account iso
   await expect(page.getByLabel("Variant",{exact:true})).toBeFocused();
   await expect(page.getByRole("link",{name:"Start product enquiry"})).toHaveAttribute("href",/variant=GIFT/);
   await expect(page.getByRole("heading",{name:"Where & how to buy"})).toBeAttached();
-  await expect(page.locator(".pdp-details-scroll").getByRole("heading",{name:"Where & how to buy"})).toHaveCount(0);
+  await expect(page.getByRole("region",{name:"Product details",exact:true}).getByRole("heading",{name:"Where & how to buy"})).toHaveCount(0);
   const navigation=page.getByRole("navigation",{name:"Product detail sections"});
   await navigation.getByRole("button",{name:"Description",exact:true}).click();
-  await page.getByText("Read full description",{exact:true}).click();
   await expect(page.getByText(/End of supplier description/)).toBeVisible();
   await navigation.getByRole("button",{name:"Specifications",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Product specifications"})).toBeFocused();

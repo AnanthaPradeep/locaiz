@@ -22,19 +22,21 @@ for (const theme of ["light","dark"] as const) {
     await page.goto("/#/listing/shop/studio-headphones");
     if (theme==="dark") await page.getByRole("button",{name:"Switch to dark theme"}).click();
     const main=page.locator("main");
-    const layout=main.locator(".pdp-layout");
+    const gallery=main.getByRole("region",{name:"Product images"});
+    const details=main.getByRole("region",{name:"Product details",exact:true});
     await expect(main.getByRole("heading",{level:1})).toHaveCount(1);
     await expect(main.getByText("Form & Frequency",{exact:true}).first()).toBeVisible();
     await main.getByLabel("Variant",{exact:true}).selectOption("gift");
     await main.getByLabel("Quantity",{exact:true}).fill("2");
     const cart=main.getByRole("button",{name:"Add to cart",exact:true}).first();
     await main.getByRole("button",{name:"Save to wishlist",exact:true}).click();
-    for (const [width,height,mode] of [[1440,900,"details"],[1024,768,null],[1024,500,"column"],[900,650,"column"],
-      [768,900,"page"],[390,844,"page"],[360,780,"page"],[1440,1000,"details"]] as const) {
+    for (const [width,height] of [[1440,900],[1024,768],[1024,500],[900,650],
+      [768,900],[390,844],[360,780],[1440,1000]] as const) {
       await page.setViewportSize({width,height});
       await page.evaluate(()=>scrollTo(0,0));
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-      if(mode!==null) await expect(layout).toHaveAttribute("data-scroll-mode",mode);
+      await expect(gallery).toHaveCSS("position",width>=900 ? "sticky" : "static");
+      await expect(details).toHaveCSS("overflow-y","visible");
       await expect(main.getByLabel("Variant",{exact:true})).toHaveValue("gift");
       await expect(main.getByLabel("Quantity",{exact:true})).toHaveValue("2");
       await expect(cart).toBeEnabled();
