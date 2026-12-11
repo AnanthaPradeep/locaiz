@@ -1,15 +1,19 @@
 import type { Listing } from "./catalog";
 import { offers, products, type Offer, type Product } from "./sourcing/catalog";
 
-type LegacyVariantId = "standard" | "gift";
+type LegacyVariantId = "standard" | "gift" | "desk-kit";
 type VariantFixture = { stock: number; surcharge: number; photos?: string[] };
 type RetailFixture = {
   subcategory: string;
   together?: { variantId: string; listingId: string };
-  variants: Record<LegacyVariantId, VariantFixture>;
+  variants: Partial<Record<LegacyVariantId, VariantFixture>>;
 };
 
 const retail: Record<string, RetailFixture> = {
+  "usb-c-hub": { subcategory: "Computer accessories", variants: {
+    standard: { stock: 8, surcharge: 0 },
+    "desk-kit": { stock: 4, surcharge: 350 },
+  } },
   "studio-headphones": { subcategory: "Headphones", variants: {
     standard: { stock: 16, surcharge: 0, photos: ["headphones", "hero"] },
     gift: { stock: 5, surcharge: 150, photos: ["hero", "headphones"] },
@@ -28,7 +32,7 @@ const retail: Record<string, RetailFixture> = {
   } },
 };
 
-const variantLabels = { standard: "Standard", gift: "Gift packaging" } as const;
+const variantLabels = { standard: "Standard", gift: "Gift packaging", "desk-kit": "Desk Kit" } as const;
 
 export function retailSubcategory(productId: string) {
   return retail[productId]?.subcategory;
@@ -75,7 +79,7 @@ export function retailVariants(item: Listing): RetailVariant[] {
       cartKey: `${item.id}:${variant.id}`,
     }));
   }
-  const ids: LegacyVariantId[] = retail[item.id] ? ["standard", "gift"] : ["standard"];
+  const ids = Object.keys(retail[item.id]?.variants ?? {standard:true}) as LegacyVariantId[];
   return ids.map((id) => {
     const variant = retail[item.id]?.variants[id];
     return {

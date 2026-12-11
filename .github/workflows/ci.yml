@@ -33,6 +33,7 @@ jobs:
             test-results/**/variant-comparison-*.png
             test-results/**/offer-comparison-*.png
             test-results/**/product-qa-demo-*.png
+            test-results/**/box-contents-demo-*.png
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v6
         if: failure()
@@ -84,6 +85,7 @@ jobs:
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/seed-restock-browser.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/seed-delivery-browser.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/seed-product-qa.sql
+          docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/seed-package-browser.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/seed-order-attention-browser.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/seed-seller-workload-browser.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/project-quote-decision-rls.sql
@@ -106,12 +108,15 @@ jobs:
             test-results/**/saved-offer-*.png
             test-results/**/landed-cost-*.png
             test-results/**/product-qa-connected-*.png
+            test-results/**/box-contents-connected-*.png
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: connected-product-qa-failure
-          path: test-results/product-qa-*/error-context.md
+          path: |
+            test-results/product-qa-*/error-context.md
+            test-results/product-box-contents-*/error-context.md
           if-no-files-found: ignore
       - if: always()
         run: supabase stop

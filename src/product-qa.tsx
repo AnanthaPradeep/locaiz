@@ -42,12 +42,13 @@ function Pages({page,next,change}:{page:number;next:boolean;change:(page:number)
   </div>;
 }
 
-function AskProductQuestion({user,product,variant,variantName,category,recipients,quantity,initialTarget}:{
-  user:string;product:string;variant:string;variantName:string;category:string;recipients:Recipient[];quantity:number;initialTarget?:string|null;
+function AskProductQuestion({user,product,variant,variantName,category,recipients,quantity,initialTarget,initialTopic}:{
+  user:string;product:string;variant:string;variantName:string;category:string;recipients:Recipient[];quantity:number;initialTarget?:string|null;initialTopic?:string|null;
 }) {
   const mutation=useMarketMutation();
   const [id,setId]=useState(()=>crypto.randomUUID());
-  const [target,setTarget]=useState(()=>recipients.find(r=>(r.offer ?? r.id)===initialTarget) ?? (recipients.length===1 ? recipients[0] : undefined));
+  const [targetId,setTargetId]=useState(initialTarget ?? (recipients.length===1 ? recipients[0].offer ?? recipients[0].id : ""));
+  const target=recipients.find(r=>(r.offer ?? r.id)===targetId);
   const [page,setPage]=useState(0);
   const own=useQuery({
     queryKey:["market","product-qa-buyer",user,product,variant,page],
@@ -73,17 +74,18 @@ function AskProductQuestion({user,product,variant,variantName,category,recipient
     },"Your question was sent for review. It is private.");
   }
   return <>
-    {recipients.length>0 && <details className="record">
+    {recipients.length>0 && <details className="record" open={initialTopic==="box" || undefined}>
       <summary>Ask a question</summary>
       <form className="form" onSubmit={submit}>
         <p>Selected variant: {variantName}</p>
         <p>Ask about general product details. Use a private enquiry for custom designs, prices or order terms.</p>
-        <label>Send question to<select required value={target?.offer ?? target?.id ?? ""} onChange={event=>
-          setTarget(recipients.find(r=>(r.offer ?? r.id)===event.target.value))}>
+        <label>Send question to<select required value={target?.offer ?? target?.id ?? ""} onChange={event=>setTargetId(event.target.value)}>
           <option value="">Choose a maker or seller</option>
           {recipients.map(r=><option key={r.offer ?? r.id} value={r.offer ?? r.id}>{r.name} · {r.method ?? "Product maker"}</option>)}
         </select></label>
-        <label>Question topic<select name="topic" required>{categoryTopics(category).map(topic=><option key={topic} value={topic}>{topicName(topic)}</option>)}</select></label>
+        <label>Question topic<select name="topic" defaultValue={initialTopic==="box" ? "box" : undefined} required>
+          {[...new Set([...categoryTopics(category),...(initialTopic==="box" ? ["box"] : [])])].map(topic=><option key={topic} value={topic}>{topicName(topic)}</option>)}
+        </select></label>
         <label>Your question<textarea name="question" required minLength={20} maxLength={1000} /></label>
         <div className="actions"><button className="button" disabled={!target || mutation.pending}>Send question to seller</button>
           {target && <Link to={productQaEnquiry(product,variant,quantity,target)}>Continue as enquiry</Link>}
@@ -115,8 +117,8 @@ const demoQuestions:Publication[]=[
     source:"Illustrative example",answered_at:"2026-12-06",offer_id:null},
 ];
 
-export function ProductQuestions({product,variant,variantName,category,recipients=[],quantity=1,demo=false,initialTarget}:{
-  product:string;variant:string;variantName:string;category:string;recipients?:Recipient[];quantity?:number;demo?:boolean;initialTarget?:string|null;
+export function ProductQuestions({product,variant,variantName,category,recipients=[],quantity=1,demo=false,initialTarget,initialTopic}:{
+  product:string;variant:string;variantName:string;category:string;recipients?:Recipient[];quantity?:number;demo?:boolean;initialTarget?:string|null;initialTopic?:string|null;
 }) {
   const session=useMarketSession();
   const [topic,setTopic]=useState("");
@@ -136,7 +138,12 @@ export function ProductQuestions({product,variant,variantName,category,recipient
   const rows=demo ? (product==="studio-headphones" ? demoQuestions.filter(q=>
     (q.variant_id===null || q.variant_id===variant.toLowerCase()) && (!topic || q.topic===topic) &&
     (q.question+" "+q.answer).toLowerCase().includes(search.toLowerCase())) : []) : query.data;
-  const signIn="/account/sign-in?"+new URLSearchParams({qaProduct:product,qaVariant:variant,qty:String(quantity),...(recipients.length===1 ? {qaTarget:recipients[0].offer ?? recipients[0].id} : {})});
+  const signInParams=new URLSearchParams({qaProduct:product,qaVariant:variant,qty:String(quantity)});
+  const preferred=recipients.find(r=>(r.offer ?? r.id)===initialTarget) ?? (recipients.length===1 ? recipients[0] : undefined);
+  if(preferred) signInParams.set("qaTarget",preferred.offer ?? preferred.id);
+  if(preferred?.offer) signInParams.set("boxOffer",preferred.offer);
+  if(initialTopic==="box") signInParams.set("qaTopic","box");
+  const signIn="/account/sign-in?"+signInParams;
   return <PdpSection id="pdp-questions" title="Questions & answers">
     <div className="market-stack product-qa">
       <p>{variantName}{demo && " · Demo Q&A"}</p>
@@ -160,8 +167,8 @@ export function ProductQuestions({product,variant,variantName,category,recipient
       </article>)}
       <Pages page={page} next={(rows?.length ?? 0)>10} change={setPage} />
       {demo ? <p>Sample questions illustrate the experience. Live questions require a connected listing.</p> :
-        session ? <AskProductQuestion user={session.user.id} product={product} variant={variant} variantName={variantName} category={category}
-          recipients={recipients} quantity={quantity} initialTarget={initialTarget} /> :
+        session ? <AskProductQuestion key={JSON.stringify([session.user.id,initialTarget,initialTopic])} user={session.user.id} product={product} variant={variant} variantName={variantName} category={category}
+          recipients={recipients} quantity={quantity} initialTarget={initialTarget} initialTopic={initialTopic} /> :
           session===null && recipients.length>0 && <Link className="outline" to={signIn}>Sign in to ask a question</Link>}
     </div>
   </PdpSection>;

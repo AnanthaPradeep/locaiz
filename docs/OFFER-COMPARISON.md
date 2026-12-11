@@ -11,3 +11,5 @@ The product-level nearby stock link is available only for eligible variants. It 
 See [Saved buying offers](SAVED-BUYING-OFFERS.md) for account snapshots, current-term rechecks and enquiry continuation.
 
 See [Compare landed cost by delivery location](LANDED-COST-COMPARISON.md) for domestic destination matching, cost completeness and pickup.
+
+See [In the Box & What You Need](PRODUCT-BOX-CONTENTS.md) for exact-variant package details and offer-specific bundles.

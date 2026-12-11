@@ -11,3 +11,5 @@ See [Compare variants](VARIANT-COMPARISON.md) for same-product price, stock, and
 See [Compare buying offers](OFFER-COMPARISON.md) for exact-variant offer terms and quantity-aware enquiries.
 
 See [Product Q&A](PRODUCT-QA.md) for searchable published answers and private seller replies.
+
+See [In the Box & What You Need](PRODUCT-BOX-CONTENTS.md) for package contents and exact-offer bundles.
