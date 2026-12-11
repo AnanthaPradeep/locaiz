@@ -1046,6 +1046,12 @@ progress {
 .product-qa :is(input[type="search"],textarea,select) { min-width: 0; max-width: 100%; }
 .product-qa summary { cursor: pointer; font-weight: 700; }
 .product-qa details > form { margin-top: 12px; }
+.pdp-box-summary,.pdp-box-details { min-width: 0; overflow-wrap: anywhere; }
+.pdp-box-summary { display: grid; gap: 6px; justify-items: start; }
+.pdp-box-summary p,.pdp-box-group :is(p,ul) { margin: 0; }
+.pdp-box-group { border-top: 1px solid var(--line); padding-top: 12px; }
+.pdp-box-group ul { display: grid; gap: 8px; }
+.pdp-box-group li p { white-space: pre-wrap; }
 .offer-compare-quantity { max-width: 200px; }
 .offer-picks { margin-top: 12px; }
 .offer-picks label { display: block; padding: 5px 0; }

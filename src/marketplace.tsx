@@ -39,6 +39,8 @@ import { PdpLayout } from "./pdp-layout";
 import { VariantComparison } from "./variant-comparison-dialog";
 import { PdpDetailNav, PdpFacts, PdpGalleryControls, PdpSection, PdpSectionJump } from "./pdp-content";
 import { ProductQuestions } from "./product-qa";
+import { BoxDetails,BoxSummary,boxSectionId } from "./pdp-box-contents";
+import { demoPackage } from "./demo-box-contents";
 import { recommendProducts } from "./pdp-recommendations";
 import { recentProducts } from "./recent-history";
 import { HomeCollection } from "./home-collection";
@@ -489,6 +491,7 @@ function ListingDetail({ item }: { item: Listing }) {
   const [message, setMessage] = useState("");
   const variants = retailVariants(item);
   const variant = variants.find((entry) => entry.id === option) ?? variants[0];
+  const demoBox=variant ? demoPackage(item.id,variant.id) : null;
   const shop = item.section === "shop";
   const nearbyProduct = ["studio-headphones", "audio-pads"].includes(item.id);
   const photo = variant.photos[photoIndex];
@@ -879,8 +882,10 @@ function ListingDetail({ item }: { item: Listing }) {
           <p role="status">{message}</p>
         </div>;
   const details = <>
+    <BoxSummary box={demoBox} />
     <PdpSectionJump id="pdp-questions" label="Questions about this variant?" />
     <PdpDetailNav sections={[
+      ...(variant ? [[boxSectionId,"Box contents"]] as const : []),
       ["pdp-description","Description"],
       ...(item.specifications ? [["pdp-specifications","Specifications"]] as const : []),
       ["pdp-passport","Product Passport"],
@@ -892,6 +897,7 @@ function ListingDetail({ item }: { item: Listing }) {
     {item.specifications && <PdpSection id="pdp-specifications" title="Product specifications">
       <PdpFacts facts={Object.entries(item.specifications)} />
     </PdpSection>}
+    {variant && <BoxDetails box={demoBox} variant={variant.label} />}
     <PdpSection id="pdp-passport" title="Product passport">
       <PdpFacts facts={[
         ...(item.detail ? [["Brand",item.detail]] as const : []),

@@ -7,3 +7,5 @@ Signed-in buyers can ask a question for the product maker or one explicitly chos
 Public Demo Mode shows illustrative questions without a submission flow. Connected CI uses separate buyer and seller accounts and disposable Supabase.
 
 See [seller permissions and review](PRODUCT-QA-PUBLICATION.md).
+
+See [In the Box & What You Need](PRODUCT-BOX-CONTENTS.md) for exact-variant package details and offer-specific bundles.

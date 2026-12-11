@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { PdpLayout } from "./pdp-layout";
-import { PdpSectionJump } from "./pdp-content";
+import { jumpToPdpSection,PdpSectionJump } from "./pdp-content";
 import { ProductQuestions } from "./product-qa";
+import { BoxDetails, BoxSummary, boxSectionId, usePublishedPackage } from "./pdp-box-contents";
 import { PdpDescription, PdpDetailNav, PdpFacts, PdpGalleryControls, PdpSection } from "./pdp-content";
 import { VariantRestock } from "./restock-alerts";
 import { VariantComparison } from "./variant-comparison-dialog";
@@ -234,7 +235,22 @@ export function PublishedProduct({ id }: { id: string }) {
     queryFn: () => publishedVariantOffers(id,variant!.id),
     enabled: !!marketClient && !!variant,
     refetchOnMount:"always",
+    refetchOnWindowFocus:"always",
   });
+  const chosenOffer=params.get("boxOffer");
+  const packageOffers=offers.isError ? [] : (offers.data?.comparison ?? []).filter(offer=>offer.accepting);
+  const exactOffer=packageOffers.find(offer=>offer.id===chosenOffer);
+  const contents=usePublishedPackage(id,variant?.id,exactOffer?.id ?? null);
+  const checkingOffer=!!chosenOffer && !offers.isFetched;
+  const boxPending=checkingOffer || contents.isPending;
+  const boxError=contents.isError || (!!chosenOffer && offers.isError);
+  function selectBoxOffer(offer:string) {
+    const next=new URLSearchParams(params);
+    if(offer) next.set("boxOffer",offer); else next.delete("boxOffer");
+    next.delete("qaTarget");
+    next.delete("qaTopic");
+    setParams(next,{replace:true});
+  }
   if (product.isPending)
     return (
       <Page title="Product">
@@ -262,6 +278,9 @@ export function PublishedProduct({ id }: { id: string }) {
     next.set("sku",idToSelect);
     next.delete("restocked");
     next.delete("compareOffers");
+    next.delete("boxOffer");
+    next.delete("qaTarget");
+    next.delete("qaTopic");
     setParams(next,{replace:true});
   }
   const selectedOffers = offers.data?.items ?? [];
@@ -294,6 +313,7 @@ export function PublishedProduct({ id }: { id: string }) {
           <VariantComparison product={id} name={item.name} selected={variant.id} choose={selectVariant} supplier={item.owner_business_id}
             variants={item.sourcing_variants.map(entry=>({id:entry.id,name:entry.name,attributes:entry.specifications}))} />
           <PdpSectionJump id="pdp-questions" label="Questions about this variant?" />
+          <BoxSummary box={boxPending || boxError ? null : contents.data} pending={boxPending} error={boxError} />
         </> : <p>Confirm price and availability with the supplier.</p>}
         {item.owner_business_id && <div className="actions">
           <Link className="button" to={"/account/journey?" + new URLSearchParams({supplier:item.owner_business_id,product:item.id,...(variant ? {variant:variant.id} : {})})}>Start product enquiry</Link>
@@ -304,10 +324,23 @@ export function PublishedProduct({ id }: { id: string }) {
         <PdpDetailNav sections={[
           ...(item.description ? [["pdp-description","Description"]] as const : []),
           ...(specs.length ? [["pdp-specifications","Specifications"]] as const : []),
+          ...(variant ? [[boxSectionId,"Box contents"]] as const : []),
           ...(selectedOffers.length ? [["pdp-delivery","Delivery & pickup"]] as const : []),
         ]} />
         {item.description && <PdpSection id="pdp-description" title="Description"><PdpDescription text={item.description} /></PdpSection>}
         {!!specs.length && <PdpSection id="pdp-specifications" title="Product specifications"><PdpFacts facts={specs} /></PdpSection>}
+        {variant && <BoxDetails box={boxPending || boxError ? null : contents.data} variant={variant.name}
+          pending={boxPending} error={boxError} offerName={exactOffer?.name}
+          offerUnavailable={!!chosenOffer && offers.isSuccess && !exactOffer}
+          retry={()=>{void contents.refetch();if(chosenOffer) void offers.refetch();}}
+          ask={origin=>{
+            const next=new URLSearchParams(params);
+            next.set("qaTopic","box");
+            const recipient=exactOffer?.id ?? (item.sourcing_businesses?.trust_state==="verified" ? item.owner_business_id : null);
+            if(recipient) next.set("qaTarget",recipient); else next.delete("qaTarget");
+            setParams(next,{replace:true});
+            jumpToPdpSection(origin,"pdp-questions");
+          }} />}
         {!!selectedOffers.length && <PdpSection id="pdp-delivery" title="Delivery & pickup">
           <p>Delivery and pickup terms depend on the selected supplier offer.</p>
           {selectedOffers.map(offer=><details className="pdp-disclosure" key={offer.id}>
@@ -337,6 +370,12 @@ export function PublishedProduct({ id }: { id: string }) {
         {variant && offers.isPending && <p role="status">Checking published offers</p>}
         {(!variant || offers.isSuccess) && !selectedOffers.length && <p>No published offers are available for this variant.</p>}
         {missingVariant && <Link to={"/listing/shop/"+encodeURIComponent(id)}>View available variants</Link>}
+        {(packageOffers.length>0 || chosenOffer) && <label>Offer for package contents
+          <select value={exactOffer?.id ?? ""} onChange={event=>selectBoxOffer(event.target.value)}>
+            <option value="">Standard SKU contents</option>
+            {packageOffers.map(offer=><option key={offer.id} value={offer.id}>{offer.name} · {offer.method}</option>)}
+          </select>
+        </label>}
         <div className="pdp-offer-grid">{selectedOffers.map((offer) => (
           <article className="record" key={offer.id}>
             <h3>
@@ -364,7 +403,7 @@ export function PublishedProduct({ id }: { id: string }) {
       </section>
       {variant && <ProductQuestions key={JSON.stringify([id,variant.id])} product={id} variant={variant.id}
         variantName={variant.name} category={item.sourcing_categories?.name ?? ""} quantity={initialQuantity}
-        initialTarget={params.get("qaTarget")} recipients={[
+        initialTarget={params.get("qaTarget")} initialTopic={params.get("qaTopic")} recipients={[
           ...(item.owner_business_id && item.sourcing_businesses?.published && item.sourcing_businesses.trust_state==="verified" ?
             [{id:item.owner_business_id,name:item.sourcing_businesses.name}] : []),
           ...comparison.filter(offer=>offer.accepting).map(offer=>({id:offer.supplier,name:offer.name,method:offer.method,offer:offer.id})),

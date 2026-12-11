@@ -9,3 +9,5 @@ Connected stock uses the same buyer-safe variant availability query as the PDP, 
 Playwright checks desktop and 390 px mobile, selection and focus recovery, exact-SKU availability, mixed offer states and restock handoff in disposable CI. Unit tests cover ordering, missing attributes and price comparability.
 
 See [Compare buying offers](OFFER-COMPARISON.md) for exact-variant offer terms and quantity-aware enquiries.
+
+See [In the Box & What You Need](PRODUCT-BOX-CONTENTS.md) for exact-variant package details and offer-specific bundles.

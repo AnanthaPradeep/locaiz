@@ -299,7 +299,8 @@ export default function MarketAccount() {
   const qaVariant=params.get("qaVariant");
   const qaTarget=params.get("qaTarget");
   const qaReturn=qaProduct && qaVariant && /^[a-z0-9_-]{1,100}$/i.test(qaProduct) && /^[a-z0-9_-]{1,100}$/i.test(qaVariant)
-    ? "/listing/shop/"+encodeURIComponent(qaProduct)+"?"+new URLSearchParams({sku:qaVariant,qty:params.get("qty") ?? "1",...(qaTarget ? {qaTarget} : {})}) : null;
+    ? "/listing/shop/"+encodeURIComponent(qaProduct)+"?"+new URLSearchParams({sku:qaVariant,qty:params.get("qty") ?? "1",...(qaTarget ? {qaTarget} : {}),
+      ...(params.get("qaTopic")==="box" ? {qaTopic:"box"} : {}),...(params.get("boxOffer") ? {boxOffer:params.get("boxOffer")!} : {})}) : null;
   const returnTo = /^market-[a-z0-9-]{1,100}$/i.test(product) && /^[a-z0-9_-]{1,100}$/i.test(variant)
     ? restockHref(product,variant) : null;
   return (

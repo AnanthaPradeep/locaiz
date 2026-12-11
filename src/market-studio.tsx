@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Link, useSearchParams } from "react-router-dom";
 import { SellerQuestions } from "./product-qa";
+import { SellerBoxContents } from "./seller-box-contents";
 import { OrderAttentionList } from "./order-attention-list";
 import { SellerCalendar } from "./seller-calendar";
 import { SellerWorkload } from "./seller-workload";
@@ -727,6 +728,10 @@ function BusinessCatalogue({
           {product.publication_state==="published" && product.sourcing_variants.flatMap(variant=>variant.sourcing_offers
             .filter(offer=>offer.published && offer.currency==="INR" && offer.shipping_countries.includes("IN"))
             .map(offer=><SellerDeliveryRates key={offer.id} offer={offer.id} method={offer.method} variant={variant.name} />))}
+          {product.publication_state!=="archived" && product.sourcing_variants.map(variant=><SellerBoxContents key={variant.id}
+            business={business.id} product={product.id} variant={variant.id} variantName={variant.name}
+            offers={variant.sourcing_offers} canManage={business.role==="owner" || business.role==="manager"}
+            mayPublish={product.publication_state==="published"} />)}
           <div className="actions">
             {["draft", "rejected"].includes(product.publication_state) && (
               <>
