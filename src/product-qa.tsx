@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { marketClient } from "./market-foundation";
 import { useMarketMutation,useMarketSession } from "./market-account";
 import { productQaEnquiry } from "./product-qa-model";
-import { PdpSection } from "./pdp-content";
+import { ChevronDown } from "lucide-react";
 
 const topics={
   measurements:"Dimensions & measurements",materials:"Materials",finish:"Finish",care:"Care",customisation:"Customisation",
@@ -47,8 +47,8 @@ function AskProductQuestion({user,product,variant,variantName,category,recipient
 }) {
   const mutation=useMarketMutation();
   const [id,setId]=useState(()=>crypto.randomUUID());
-  const [targetId,setTargetId]=useState(initialTarget ?? (recipients.length===1 ? recipients[0].offer ?? recipients[0].id : ""));
-  const target=recipients.find(r=>(r.offer ?? r.id)===targetId);
+  const [targetId,setTargetId]=useState(initialTarget ?? null);
+  const target=targetId===null && recipients.length===1 ? recipients[0] : recipients.find(r=>(r.offer ?? r.id)===targetId);
   const [page,setPage]=useState(0);
   const own=useQuery({
     queryKey:["market","product-qa-buyer",user,product,variant,page],
@@ -117,9 +117,23 @@ const demoQuestions:Publication[]=[
     source:"Illustrative example",answered_at:"2026-12-06",offer_id:null},
 ];
 
-export function ProductQuestions({product,variant,variantName,category,recipients=[],quantity=1,demo=false,initialTarget,initialTopic}:{
+type ProductQuestionsProps={
   product:string;variant:string;variantName:string;category:string;recipients?:Recipient[];quantity?:number;demo?:boolean;initialTarget?:string|null;initialTopic?:string|null;
-}) {
+};
+
+export function ProductQuestions(props:ProductQuestionsProps) {
+  return <section aria-labelledby="pdp-questions">
+    <details className="record pdp-qa-disclosure" open={props.initialTopic==="box" || undefined}>
+      <summary id="pdp-questions">
+        <h2>Questions &amp; answers</h2>
+        <ChevronDown className="pdp-qa-chevron" size={20} aria-hidden="true" />
+      </summary>
+      <ProductQuestionsBody key={JSON.stringify([props.product,props.variant])} {...props} />
+    </details>
+  </section>;
+}
+
+function ProductQuestionsBody({product,variant,variantName,category,recipients=[],quantity=1,demo=false,initialTarget,initialTopic}:ProductQuestionsProps) {
   const session=useMarketSession();
   const [topic,setTopic]=useState("");
   const [search,setSearch]=useState("");
@@ -144,8 +158,7 @@ export function ProductQuestions({product,variant,variantName,category,recipient
   if(preferred?.offer) signInParams.set("boxOffer",preferred.offer);
   if(initialTopic==="box") signInParams.set("qaTopic","box");
   const signIn="/account/sign-in?"+signInParams;
-  return <PdpSection id="pdp-questions" title="Questions & answers">
-    <div className="market-stack product-qa">
+  return <div className="market-stack product-qa">
       <p>{variantName}{demo && " · Demo Q&A"}</p>
       <div className="journey-fields">
         <label>Search questions<input type="search" maxLength={80} value={search} onChange={event=>{setSearch(event.target.value);setPage(0);}} /></label>
@@ -170,8 +183,7 @@ export function ProductQuestions({product,variant,variantName,category,recipient
         session ? <AskProductQuestion key={JSON.stringify([session.user.id,initialTarget,initialTopic])} user={session.user.id} product={product} variant={variant} variantName={variantName} category={category}
           recipients={recipients} quantity={quantity} initialTarget={initialTarget} initialTopic={initialTopic} /> :
           session===null && recipients.length>0 && <Link className="outline" to={signIn}>Sign in to ask a question</Link>}
-    </div>
-  </PdpSection>;
+  </div>;
 }
 
 function SellerQuestion({q,canPublish,refresh}:{q:Question;canPublish:boolean;refresh:()=>void}) {

@@ -1,4 +1,7 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+
+const minimumDetailsHeight = 104;
+const viewportBottomGap = 24;
 
 export function PdpLayout({gallery, purchase, details}: {gallery:ReactNode; purchase:ReactNode; details:ReactNode}) {
   const layout = useRef<HTMLDivElement>(null);
@@ -7,8 +10,6 @@ export function PdpLayout({gallery, purchase, details}: {gallery:ReactNode; purc
   const scroll = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [height,setHeight] = useState(0);
-  const [galleryLimit, setGalleryLimit] = useState(0);
-  const [scrollPurchase, setScrollPurchase] = useState(false);
   const [overflow,setOverflow] = useState(false);
   useLayoutEffect(() => {
     const grid=layout.current;
@@ -19,16 +20,17 @@ export function PdpLayout({gallery, purchase, details}: {gallery:ReactNode; purc
     if (!grid || !galleryElement || !panel || !viewport || !inner) return;
     const shellHeader=document.querySelector("header:has(.header-main)");
     const update=()=>{
-      const top=grid.getBoundingClientRect().top+window.scrollY;
-      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-      const heightAvailable = Math.min(760, Math.max(320, Math.floor(viewportHeight - top - 24)));
+      const visual = window.visualViewport;
+      const top = Math.max(0,grid.getBoundingClientRect().top - (visual?.offsetTop ?? 0));
+      const heightAvailable = (visual?.height ?? window.innerHeight) - top - viewportBottomGap;
       const purchaseHeight=panel.getBoundingClientRect().height;
-      const isSplit = window.matchMedia("(min-width: 768px)").matches && grid.clientWidth >= 710;
-      const galleryHeight = Math.round(galleryElement.getBoundingClientRect().height);
-      const splitHeight = Math.min(heightAvailable, Math.max(320, galleryHeight));
-      setGalleryLimit(isSplit ? heightAvailable : 0);
-      setHeight(isSplit ? splitHeight : 0);
-      setScrollPurchase(isSplit && splitHeight - purchaseHeight < 120);
+      const isSplit = getComputedStyle(grid).getPropertyValue("--pdp-columns").trim()==="2";
+      // Both measured columns keep their intrinsic size in either mode.
+      const galleryHeight = Math.ceil(galleryElement.getBoundingClientRect().height);
+      const gap = Number.parseFloat(getComputedStyle(panel.parentElement!).rowGap) || 0;
+      const fits = isSplit && galleryHeight <= heightAvailable &&
+        galleryHeight >= purchaseHeight + gap + minimumDetailsHeight;
+      setHeight(fits ? galleryHeight : 0);
       setOverflow(viewport.scrollHeight>viewport.clientHeight+2);
     };
     const observer=new ResizeObserver(update);
@@ -43,15 +45,13 @@ export function PdpLayout({gallery, purchase, details}: {gallery:ReactNode; purc
       window.visualViewport?.removeEventListener("resize",update);
     };
   },[]);
-  return <div ref={layout} className="pdp-layout" data-bounded={!!height} data-scroll-purchase={scrollPurchase}
-    style={height ? {height, "--pdp-gallery-limit": galleryLimit + "px"} as CSSProperties : undefined}>
+  return <div ref={layout} className="pdp-layout" data-bounded={!!height}
+    style={height ? {height} : undefined}>
     <div ref={media} className="pdp-gallery">{gallery}</div>
-    <div className="pdp-information" role={scrollPurchase ? "region" : undefined}
-      aria-label={scrollPurchase ? "Product information and purchase options" : undefined}
-      tabIndex={scrollPurchase ? 0 : undefined}>
+    <div className="pdp-information">
       <div ref={buying} className="pdp-purchase">{purchase}</div>
       <div ref={scroll} className="pdp-details-scroll" role="region" aria-label="Product details"
-        tabIndex={height && !scrollPurchase && overflow ? 0 : undefined}>
+        tabIndex={height && overflow ? 0 : undefined}>
         <div ref={content} className="market-stack pdp-details-content">{details}</div>
       </div>
     </div>

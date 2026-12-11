@@ -32,17 +32,14 @@ test("PDP aligns desktop panels and adapts scrolling to short and mobile screens
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     if(width<768) await expect(page.locator(".pdp-layout")).toHaveAttribute("data-bounded","false");
     if(label==="short") {
-      const right = main.getByRole("region",{name:"Product information and purchase options"});
-      await right.focus();
-      await right.press("PageDown");
-      await expect.poll(()=>right.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
-      await expect(right).toHaveCSS("scrollbar-width", "none");
-      await right.press("End");
-      await expect(right.getByRole("link",{name:"Compare products"})).toBeInViewport();
-      const gap = await page.locator(".pdp-layout").evaluate(element=>
-        element.getBoundingClientRect().bottom - element.querySelector(".pdp-gallery")!.getBoundingClientRect().bottom);
-      expect(gap).toBeLessThan(40);
-      await right.evaluate(element=>element.scrollTop=0);
+      await expect(page.locator(".pdp-layout")).toHaveAttribute("data-bounded","false");
+      await expect(details).toHaveCSS("overflow-y","visible");
+      const cart=main.getByRole("button",{name:"Add to cart",exact:true}).first();
+      await cart.scrollIntoViewIfNeeded();
+      await expect(cart).toBeInViewport({ratio:1});
+      const compare=details.getByRole("link",{name:"Compare products"});
+      await compare.scrollIntoViewIfNeeded();
+      await expect(compare).toBeInViewport({ratio:1});
     }
     if(label==="desktop"||label==="short"||label==="mobile"){
       await page.evaluate(()=>scrollTo(0,0));

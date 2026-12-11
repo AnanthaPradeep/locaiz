@@ -102,6 +102,7 @@ test("@market seller publishes SKU packages with exact-offer precedence and priv
   await page.getByRole("button",{name:"View full contents"}).click();
   await page.screenshot({path:info.outputPath("box-contents-connected-1440.png")});
   await region.getByRole("button",{name:"Ask what’s included"}).click();
+  await expect(page.locator("summary#pdp-questions")).toBeFocused();
   await page.getByRole("link",{name:"Sign in to ask a question"}).click();
   await signIn(page,"buyer-delivery");
   await page.getByRole("link",{name:"Return to product questions"}).click();

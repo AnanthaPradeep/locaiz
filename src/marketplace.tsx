@@ -655,7 +655,7 @@ function ListingDetail({ item }: { item: Listing }) {
                     ? "No more units of this variant can be added."
                     : `Enter a quantity from 1 to ${remainingCartQuantity}.`}
               </p>
-              <div className="actions">
+              <div className="actions pdp-buy-actions">
                 <button
                   className="button"
                   disabled={!validQuantity}
@@ -991,8 +991,6 @@ function ListingDetail({ item }: { item: Listing }) {
           </Link>
         </section>
       )}
-      {shop && variant && <ProductQuestions key={item.id+":"+variant.id} product={item.id} variant={variant.id}
-        variantName={variant.label} category={item.category} demo />}
       {recommendations && [
         {id:"pdp-compatible",label:"Works With This Product",items:recommendations.worksWith},
         {id:"pdp-similar",label:"Similar Products",items:recommendations.similar},
@@ -1003,6 +1001,8 @@ function ListingDetail({ item }: { item: Listing }) {
           id:product.id,content:<ListingCard item={product} recommendation={reason ?? undefined} />,
         }))} />
       </section>)}
+      {shop && variant && <ProductQuestions product={item.id} variant={variant.id}
+        variantName={variant.label} category={item.category} demo />}
     </Page>
   );
 }

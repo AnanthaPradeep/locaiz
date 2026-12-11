@@ -17,18 +17,30 @@ test("demo Q&A has reachable, searchable variant examples",async({page},info)=>{
   for(const [width,height] of [[1440,900],[1024,768],[1024,500],[768,900],[390,844],[360,780]]){
     await page.setViewportSize({width,height});
     await page.goto("/#/listing/shop/studio-headphones");
-    await page.getByRole("button",{name:"Questions about this variant?"}).click();
-    const heading=page.getByRole("heading",{name:"Questions & answers"});
-    await expect(heading).toBeFocused();
+    const summary=page.locator("summary#pdp-questions");
     const panel=page.getByRole("region",{name:"Questions & answers"});
+    expect(await panel.evaluate(node=>node===node.closest("main")?.lastElementChild)).toBe(true);
+    await expect(panel.getByLabel("Search questions")).toBeHidden();
+    await summary.click();
+    await expect(panel.getByLabel("Search questions")).toBeVisible();
+    await summary.press("Space");
+    await expect(panel.getByLabel("Search questions")).toBeHidden();
+    await page.getByRole("button",{name:"Questions about this variant?"}).click();
+    await expect(summary).toBeFocused();
     await expect(panel.getByText(/Demo Q&A/)).toBeVisible();
     await panel.getByLabel("Search questions").fill("included");
     await expect(panel.getByRole("article")).toHaveCount(1);
+    await summary.press("Enter");
+    await expect(panel.getByLabel("Search questions")).toBeHidden();
+    await summary.press("Enter");
+    await expect(panel.getByLabel("Search questions")).toHaveValue("included");
     await panel.getByLabel("Search questions").fill("no-result");
     await expect(panel.getByText("No questions match your search.")).toBeVisible();
     await panel.getByLabel("Search questions").clear();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     if(width===1440 || width===390) await page.screenshot({path:info.outputPath("product-qa-demo-"+width+".png")});
+    await summary.click();
+    await expect(panel.getByLabel("Search questions")).toBeHidden();
   }
 });
 
@@ -59,6 +71,10 @@ test("@market private product questions require explicit scoped publication",asy
   expect((await ask(crypto.randomUUID(),question,"GIFT",offer)).error).toBeTruthy();
 
   await page.goto(listing);
+  const footerQa=page.getByRole("region",{name:"Questions & answers"});
+  await expect(page.getByRole("heading",{name:"Verified reviews"})).toBeAttached();
+  expect(await footerQa.evaluate(node=>node===node.closest("main")?.lastElementChild)).toBe(true);
+  await expect(footerQa.getByLabel("Search questions")).toBeHidden();
   await page.getByRole("button",{name:"Questions about this variant?"}).click();
   await page.getByRole("link",{name:"Sign in to ask a question"}).click();
   await signIn(page,"buyer-delivery");

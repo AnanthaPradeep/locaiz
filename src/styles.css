@@ -718,6 +718,7 @@ label > select {
   align-items: start;
 }
 .pdp-layout {
+  --pdp-columns: 1;
   display: grid;
   gap: clamp(16px, 3vw, 36px);
   margin-block: 16px 30px;
@@ -809,8 +810,9 @@ label > select {
 .pdp-shelf .home-collection > .home-collection-track {
   max-width: calc(var(--columns) * 300px + (var(--columns) - 1) * var(--card-gap));
 }
-@media (min-width: 768px) {
+@media (min-width: 900px) {
   .pdp-layout {
+    --pdp-columns: 2;
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
     align-items: start;
   }
@@ -819,26 +821,40 @@ label > select {
     height: 100%;
     min-height: 0;
   }
-  .pdp-layout[data-bounded="true"][data-scroll-purchase="false"] .pdp-details-scroll,
-  .pdp-layout[data-scroll-purchase="true"] .pdp-information {
+  .pdp-layout[data-bounded="true"] .pdp-purchase { flex: none; }
+  .pdp-layout[data-bounded="true"] .pdp-details-scroll {
     min-height: 0;
     overflow-y: auto;
     padding: 3px 8px 3px 3px;
   }
-  .pdp-layout[data-scroll-purchase="true"] .pdp-information > * {
-    flex: none;
-  }
-  .pdp-details-scroll, .pdp-layout[data-scroll-purchase="true"] .pdp-information {
+  .pdp-details-scroll {
     scrollbar-width: none;
   }
-  .pdp-details-scroll::-webkit-scrollbar,
-  .pdp-layout[data-scroll-purchase="true"] .pdp-information::-webkit-scrollbar {
+  .pdp-details-scroll::-webkit-scrollbar {
     display: none;
   }
-  .pdp-layout[data-bounded="true"] .pdp-photo-stack .detail-image {
-    max-height: calc(var(--pdp-gallery-limit) - 84px);
-  }
 }
+.pdp-buy-actions > button { min-height: 44px; }
+@media (max-width: 479px) {
+  .pdp-buy-actions > .button { width: 100%; }
+  .pdp-purchase-fields { grid-template-columns: minmax(0, 1fr) minmax(84px, .45fr); }
+}
+.pdp-qa-disclosure { margin-block: 24px 0; }
+.pdp-qa-disclosure > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  scroll-margin-block-start: 16px;
+}
+.pdp-qa-disclosure > summary::-webkit-details-marker { display: none; }
+.pdp-qa-disclosure > summary h2 { margin: 0; font-size: clamp(1.25rem, 2.5vw, 1.8rem); }
+.pdp-qa-disclosure[open] .pdp-qa-chevron { transform: rotate(180deg); }
+.pdp-qa-disclosure[open] > summary { border-bottom: 1px solid var(--line); padding-block-end: 12px; }
+.pdp-qa-disclosure > .product-qa { margin-top: 16px; }
 .commerce-pagination {
   align-items: center;
   margin-block-start: 20px;
