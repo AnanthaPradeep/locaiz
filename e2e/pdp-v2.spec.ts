@@ -8,7 +8,7 @@ test("PDP aligns desktop panels and adapts scrolling to short and mobile screens
   const details=main.getByRole("region",{name:"Product details",exact:true});
   await expect(title).toHaveCount(1);
   await expect(title).toHaveText("Studio Wireless Headphones");
-  await expect(page.locator(".pdp-layout")).toHaveAttribute("data-bounded","true");
+  await expect(page.locator(".pdp-layout")).toHaveAttribute("data-scroll-mode","details");
   const gallery=main.getByRole("button",{name:"Enlarge product image"});
   const before=await gallery.boundingBox();
   await details.focus();
@@ -30,13 +30,26 @@ test("PDP aligns desktop panels and adapts scrolling to short and mobile screens
   for(const [width,height,label] of [[1440,900,"desktop"],[1024,768,"laptop"],[1024,500,"short"],[768,900,"tablet"],[390,844,"mobile"],[360,780,"small"]] as const){
     await page.setViewportSize({width,height});
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-    if(width<768) await expect(page.locator(".pdp-layout")).toHaveAttribute("data-bounded","false");
+    if(width<900) await expect(page.locator(".pdp-layout")).toHaveAttribute("data-scroll-mode","page");
     if(label==="short") {
-      await expect(page.locator(".pdp-layout")).toHaveAttribute("data-bounded","false");
-      await expect(details).toHaveCSS("overflow-y","visible");
+      await expect(page.locator(".pdp-layout")).toHaveAttribute("data-scroll-mode","column");
+      const media=main.getByRole("region",{name:"Product images"});
+      const information=main.getByRole("region",{name:"Buying and product details"});
+      const initialInformationScroll=await information.evaluate(element=>element.scrollTop);
+      await media.hover();
+      await page.mouse.wheel(0,100);
+      await expect.poll(()=>media.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
+      expect(await information.evaluate(element=>element.scrollTop)).toBe(initialInformationScroll);
+      const mediaScroll=await media.evaluate(element=>element.scrollTop);
+      await expect(media).toHaveCSS("scrollbar-width","none");
+      await expect(information).toHaveCSS("scrollbar-width","none");
       const cart=main.getByRole("button",{name:"Add to cart",exact:true}).first();
       await cart.scrollIntoViewIfNeeded();
       await expect(cart).toBeInViewport({ratio:1});
+      await main.getByRole("button",{name:"Specifications",exact:true}).click();
+      await expect(details.getByRole("heading",{name:"Product specifications",exact:true})).toBeFocused();
+      await expect(details.getByRole("heading",{name:"Product specifications",exact:true})).toBeInViewport();
+      expect(await media.evaluate(element=>element.scrollTop)).toBe(mediaScroll);
       const compare=details.getByRole("link",{name:"Compare products"});
       await compare.scrollIntoViewIfNeeded();
       await expect(compare).toBeInViewport({ratio:1});
@@ -73,7 +86,7 @@ test("PDP detail shortcuts work with wheel scrolling and without moving the desk
   await page.mouse.wheel(0, 100);
   await expect.poll(()=>details.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
   await page.setViewportSize({width:390,height:844});
-  await expect(layout).toHaveAttribute("data-bounded","false");
+  await expect(layout).toHaveAttribute("data-scroll-mode","page");
   await shortcuts.getByRole("button",{name:"Description",exact:true}).click();
   await expect(details.getByRole("heading",{name:"Description",exact:true})).toBeInViewport();
   await page.getByRole("heading",{name:"Where & how to buy"}).scrollIntoViewIfNeeded();

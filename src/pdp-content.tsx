@@ -8,11 +8,14 @@ export function jumpToPdpSection(origin:HTMLElement,id:string) {
         heading.parentElement.open=true;
       }
       heading.focus({preventScroll:true});
-      const pane=heading.closest<HTMLElement>(
-        '.pdp-layout[data-bounded="true"] .pdp-details-scroll',
-      );
-      if (pane) pane.scrollTop += heading.getBoundingClientRect().top - pane.getBoundingClientRect().top - pane.clientTop - 8;
-      else heading.scrollIntoView({block:"start"});
+      const pane=heading.closest<HTMLElement>('[data-pdp-scroll="true"]');
+      if (!pane) {
+        heading.scrollIntoView({block:"start"});
+        return;
+      }
+      pane.scrollTop += heading.getBoundingClientRect().top - pane.getBoundingClientRect().top - pane.clientTop - 8;
+      const {top,bottom}=heading.getBoundingClientRect();
+      if (top < 0 || bottom > window.innerHeight) heading.scrollIntoView({block:"nearest"});
 }
 
 export function PdpSectionJump({id,label}:{id:string;label:string}) {
