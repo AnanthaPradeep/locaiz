@@ -4,9 +4,12 @@ export function jumpToPdpSection(origin:HTMLElement,id:string) {
       const layout=origin.closest(".pdp-layout");
       const heading=layout?.querySelector<HTMLElement>("#"+id) ?? origin.closest("main")?.querySelector<HTMLElement>("#"+id);
       if (!heading) return;
+      if (heading instanceof HTMLElement && heading.tagName==="SUMMARY" && heading.parentElement instanceof HTMLDetailsElement) {
+        heading.parentElement.open=true;
+      }
       heading.focus({preventScroll:true});
       const pane=heading.closest<HTMLElement>(
-        '.pdp-layout[data-scroll-purchase="true"] .pdp-information, .pdp-layout[data-bounded="true"][data-scroll-purchase="false"] .pdp-details-scroll',
+        '.pdp-layout[data-bounded="true"] .pdp-details-scroll',
       );
       if (pane) pane.scrollTop += heading.getBoundingClientRect().top - pane.getBoundingClientRect().top - pane.clientTop - 8;
       else heading.scrollIntoView({block:"start"});

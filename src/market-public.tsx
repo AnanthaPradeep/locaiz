@@ -315,7 +315,7 @@ export function PublishedProduct({ id }: { id: string }) {
           <PdpSectionJump id="pdp-questions" label="Questions about this variant?" />
           <BoxSummary box={boxPending || boxError ? null : contents.data} pending={boxPending} error={boxError} />
         </> : <p>Confirm price and availability with the supplier.</p>}
-        {item.owner_business_id && <div className="actions">
+        {item.owner_business_id && <div className="actions pdp-buy-actions">
           <Link className="button" to={"/account/journey?" + new URLSearchParams({supplier:item.owner_business_id,product:item.id,...(variant ? {variant:variant.id} : {})})}>Start product enquiry</Link>
           <Link className="outline" to={"/supplier/" + item.owner_business_id}>Supplier Trust Passport</Link>
         </div>}
@@ -401,14 +401,14 @@ export function PublishedProduct({ id }: { id: string }) {
           </article>
         ))}</div>
       </section>
-      {variant && <ProductQuestions key={JSON.stringify([id,variant.id])} product={id} variant={variant.id}
+      {item.owner_business_id && <PublicReviews business={item.owner_business_id} product={item.id} />}
+      {variant && <ProductQuestions product={id} variant={variant.id}
         variantName={variant.name} category={item.sourcing_categories?.name ?? ""} quantity={initialQuantity}
-        initialTarget={params.get("qaTarget")} initialTopic={params.get("qaTopic")} recipients={[
+        initialTarget={params.get("qaTarget") ?? exactOffer?.id} initialTopic={params.get("qaTopic")} recipients={[
           ...(item.owner_business_id && item.sourcing_businesses?.published && item.sourcing_businesses.trust_state==="verified" ?
             [{id:item.owner_business_id,name:item.sourcing_businesses.name}] : []),
           ...comparison.filter(offer=>offer.accepting).map(offer=>({id:offer.supplier,name:offer.name,method:offer.method,offer:offer.id})),
         ]} />}
-      {item.owner_business_id && <PublicReviews business={item.owner_business_id} product={item.id} />}
     </Page>
   );
 }
