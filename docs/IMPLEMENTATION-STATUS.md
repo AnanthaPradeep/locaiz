@@ -200,4 +200,4 @@ See [Compare landed cost by delivery location](LANDED-COST-COMPARISON.md) for de
 
 [In the Box & What You Need](PRODUCT-BOX-CONTENTS.md) shows SKU package contents, exact-offer bundles, seller drafts and published snapshots, and a Box Contents question handoff.
 
-The [responsive PDP](PDP-V3.md) scrolls the gallery and product information independently on desktop. Short desktop windows scroll the entire right column, including the buy controls. Narrow screens use document scrolling. Product Q&A is the final collapsible section above the footer.
+The [responsive PDP](PDP-V3.md) keeps the gallery in view on desktop while the complete description, specifications, and buy controls follow the main page scroll. Narrow screens stack both columns. Product Q&A is the final collapsible section above the footer.

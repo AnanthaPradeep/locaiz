@@ -1,21 +1,13 @@
 ﻿import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 export function jumpToPdpSection(origin:HTMLElement,id:string) {
-      const layout=origin.closest(".pdp-layout");
-      const heading=layout?.querySelector<HTMLElement>("#"+id) ?? origin.closest("main")?.querySelector<HTMLElement>("#"+id);
-      if (!heading) return;
-      if (heading instanceof HTMLElement && heading.tagName==="SUMMARY" && heading.parentElement instanceof HTMLDetailsElement) {
-        heading.parentElement.open=true;
-      }
-      heading.focus({preventScroll:true});
-      const pane=heading.closest<HTMLElement>('[data-pdp-scroll="true"]');
-      if (!pane) {
-        heading.scrollIntoView({block:"start"});
-        return;
-      }
-      pane.scrollTop += heading.getBoundingClientRect().top - pane.getBoundingClientRect().top - pane.clientTop - 8;
-      const {top,bottom}=heading.getBoundingClientRect();
-      if (top < 0 || bottom > window.innerHeight) heading.scrollIntoView({block:"nearest"});
+  const heading=origin.closest("main")?.querySelector<HTMLElement>("#"+id);
+  if (!heading) return;
+  if (heading.tagName==="SUMMARY" && heading.parentElement instanceof HTMLDetailsElement) {
+    heading.parentElement.open=true;
+  }
+  heading.focus({preventScroll:true});
+  heading.scrollIntoView({block:"start"});
 }
 
 export function PdpSectionJump({id,label}:{id:string;label:string}) {
@@ -68,14 +60,5 @@ export function PdpGalleryControls({index,count,select,move,thumbnail}: {
 }
 
 export function PdpDescription({text}: {text:string}) {
-  if (text.length<=500) return <p className="pdp-description">{text}</p>;
-  const boundary=text.lastIndexOf(" ",450);
-  const end=boundary>200 ? boundary : 450;
-  return <div className="pdp-long-description">
-    <p className="pdp-description">{text.slice(0,end)}…</p>
-    <details className="pdp-disclosure">
-      <summary>Read full description</summary>
-      <p className="pdp-description">{text}</p>
-    </details>
-  </div>;
+  return <p className="pdp-description">{text}</p>;
 }
