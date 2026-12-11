@@ -15,9 +15,10 @@ const make=(items:PackageRow[]):PackageContents=>({...emptyPackage(),included:{s
 
 test("demo box contents follow USB-C Hub SKU on desktop and mobile",async({page},info)=>{
   test.skip(connected,"Public demo only");
-  for(const [width,height] of [[1440,900],[1024,500],[390,844]]){
+  for(const [width,height] of [[1440,900],[1024,768],[1024,500],[768,900],[390,844],[360,780]]){
     await page.setViewportSize({width,height});
     await page.goto("/#/listing/shop/usb-c-hub");
+    await page.getByLabel("Variant",{exact:true}).selectOption("standard");
     const region=page.getByRole("region",{name:"In the Box & What You Need"});
     await page.getByRole("button",{name:"View full contents"}).click();
     await expect(region.getByRole("heading",{level:2})).toBeFocused();
@@ -28,7 +29,7 @@ test("demo box contents follow USB-C Hub SKU on desktop and mobile",async({page}
     await expect(region.getByText(/HDMI cable/)).toBeVisible();
     await expect(region.getByText("Not included",{exact:false})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-    if(width!==1024) await page.screenshot({path:info.outputPath("box-contents-demo-"+width+".png")});
+    if(width===1440 || width===390) await page.screenshot({path:info.outputPath("box-contents-demo-"+width+".png")});
   }
 });
 
@@ -42,9 +43,10 @@ test("@market seller publishes SKU packages with exact-offer precedence and priv
     return db;
   }
   async function signIn(target:typeof page,label:string){
-    await target.getByLabel("Email").fill(label+"@stock.example.com");
-    await target.getByLabel("Password").fill(password!);
-    await target.getByRole("button",{name:"Sign in",exact:true}).click();
+    const form=target.locator("main form");
+    await form.getByLabel("Email").fill(label+"@stock.example.com");
+    await form.getByLabel("Password").fill(password!);
+    await form.getByRole("button",{name:"Sign in",exact:true}).click();
   }
   const [seller,other]=await Promise.all([account("restock-seller"),account("buyer-b")]);
   const guest=api();
@@ -109,7 +111,7 @@ test("@market seller publishes SKU packages with exact-offer precedence and priv
   await page.getByLabel("Variant",{exact:true}).selectOption("DESK");
   await expect(region.getByText(/HDMI cable/)).toBeVisible();
   await expect(region.getByText(/Cable organiser/)).toHaveCount(0);
-  await expect(region.getByRole("link",{name:"View compatible Compatible charger"})).toHaveAttribute("href",/market-package-charger.*sku=STD/);
+  await expect(region.getByRole("link",{name:"View Compatible charger"})).toHaveAttribute("href",/market-package-charger.*sku=STD/);
   await page.setViewportSize({width:390,height:844});
   await page.getByRole("button",{name:"View full contents"}).click();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

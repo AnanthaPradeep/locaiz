@@ -646,7 +646,6 @@ function ListingDetail({ item }: { item: Listing }) {
                     image:entry.photos[0] ? asset(`images/${entry.photos[0]}.webp`) : undefined,
                     demo:{sku:entry.sku,priceMinor:Math.round(entry.price*100),stock:entry.stock}}))} />
               </div>
-              <BoxSummary box={demoBox} />
               <p aria-live="polite">
                 {validQuantity
                   ? `Items subtotal: ${money(price * quantity)}`
@@ -883,6 +882,7 @@ function ListingDetail({ item }: { item: Listing }) {
           <p role="status">{message}</p>
         </div>;
   const details = <>
+    <BoxSummary box={demoBox} />
     <PdpSectionJump id="pdp-questions" label="Questions about this variant?" />
     <PdpDetailNav sections={[
       ...(variant ? [[boxSectionId,"Box contents"]] as const : []),

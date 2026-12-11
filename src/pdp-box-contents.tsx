@@ -42,7 +42,7 @@ export function BoxDetails({box,variant,pending=false,error=false,retry,ask,offe
   const incomplete=box && packageIsIncomplete(box.contents);
   return <PdpSection id={boxSectionId} title="In the Box & What You Need">
     <div className="market-stack pdp-box-details">
-      <p>{variant} · Contents per sales unit{offerName && <> · Selected offer from {offerName}</>}</p>
+      <p>Contents per sales unit for {variant}{offerName && <> · Selected offer from {offerName}</>}</p>
       {offerUnavailable && <p role="status">Selected offer is no longer available. Showing standard SKU information.</p>}
       {pending && <p role="status">Checking current package contents</p>}
       {error && <><p role="alert">Could not load package contents.</p><button type="button" className="outline" onClick={retry}>Retry contents</button></>}
@@ -61,7 +61,7 @@ export function BoxDetails({box,variant,pending=false,error=false,retry,ask,offe
                 {item.quantity!==null && item.unit && <> · {item.unit}</>}
                 {group==="required" && <> · Not included</>}
                 {item.note && <p>{item.note}</p>}
-                {item.accessory && <><p>{item.accessory.evidence}</p><Link to={accessoryHref(item.accessory)}>View compatible {item.name}</Link></>}
+                {item.accessory && <><p>{item.accessory.evidence}</p><Link to={accessoryHref(item.accessory)}>View {item.name}</Link></>}
               </li>)}</ul>}
           </div>;
         })}
