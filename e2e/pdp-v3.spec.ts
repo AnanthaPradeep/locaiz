@@ -29,12 +29,12 @@ for (const theme of ["light","dark"] as const) {
     await main.getByLabel("Quantity",{exact:true}).fill("2");
     const cart=main.getByRole("button",{name:"Add to cart",exact:true}).first();
     await main.getByRole("button",{name:"Save to wishlist",exact:true}).click();
-    for (const [width,height,bounded] of [[1440,900,true],[1024,768,null],[1024,500,false],[900,650,false],
-      [768,900,false],[390,844,false],[360,780,false],[1440,1000,true]] as const) {
+    for (const [width,height,mode] of [[1440,900,"details"],[1024,768,null],[1024,500,"column"],[900,650,"column"],
+      [768,900,"page"],[390,844,"page"],[360,780,"page"],[1440,1000,"details"]] as const) {
       await page.setViewportSize({width,height});
       await page.evaluate(()=>scrollTo(0,0));
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-      if(bounded!==null) await expect(layout).toHaveAttribute("data-bounded",String(bounded));
+      if(mode!==null) await expect(layout).toHaveAttribute("data-scroll-mode",mode);
       await expect(main.getByLabel("Variant",{exact:true})).toHaveValue("gift");
       await expect(main.getByLabel("Quantity",{exact:true})).toHaveValue("2");
       await expect(cart).toBeEnabled();
