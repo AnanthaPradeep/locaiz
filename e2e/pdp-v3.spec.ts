@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 
 async function expectUnclipped(action:Locator) {
-  await action.scrollIntoViewIfNeeded();
+  await action.evaluate(node => node.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }));
   await expect(action).toBeInViewport({ratio:1});
   expect(await action.evaluate(node=>{
     const button=node.getBoundingClientRect();
