@@ -15,3 +15,6 @@ See [Compare buying offers](OFFER-COMPARISON.md) for exact-variant offer terms a
 See [Product Q&A](PRODUCT-QA.md) for searchable published answers and private seller replies.
 
 See [In the Box & What You Need](PRODUCT-BOX-CONTENTS.md) for package contents and exact-offer bundles.
+## PDP V4 follow-up
+
+See [PDP V4](PDP-V4.md) for verified reviews and variant-aware cart confirmation.

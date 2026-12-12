@@ -29,6 +29,7 @@ for (const label of [
   "buyer-b",
   "buyer-attention",
   "buyer-delivery",
+    "buyer-pdp-reviews",
   "seller-a",
   "seller-b",
   "seller-c",

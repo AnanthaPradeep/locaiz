@@ -183,6 +183,7 @@ export function PdpBuyingOptions({
   label,
   quantity,
   retailAvailable,
+  showCartLink = true,
   nearbyProduct,
   canSource,
 }: {
@@ -191,6 +192,7 @@ export function PdpBuyingOptions({
   label: string;
   quantity: number;
   retailAvailable: boolean;
+  showCartLink?: boolean;
   nearbyProduct: boolean;
   canSource: boolean;
 }) {
@@ -221,7 +223,7 @@ export function PdpBuyingOptions({
           <summary>View delivery terms</summary>
           <FulfilmentDetails />
         </details>
-        <Link to="/account/cart">View cart</Link>
+        {showCartLink && <Link to="/account/cart">View cart</Link>}
       </div>}
       {(pickup || demoPickup) && <div className="market-stack">
         <h3>Nearby pickup</h3>

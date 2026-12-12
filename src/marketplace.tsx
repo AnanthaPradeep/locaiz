@@ -33,7 +33,8 @@ import { useDemo } from "./store";
 import { Business, RequirementForm } from "./workspace";
 import { Missing, Page } from "./page";
 import { stockEnabled, stockPath } from "./stock/config";
-import { availableCartUnits, productSourcing, retailVariants, togetherListing } from "./product-commerce";
+import { availableCartUnits, productSourcing, retailVariants, togetherListing, type DemoCartAddition } from "./product-commerce";
+import { CartAddConfirmation } from "./cart-add-confirmation";
 import { PdpLayout } from "./pdp-layout";
 import { ProductShare, SharedVariantUnavailable } from "./product-share-control";
 import { requestedProductVariant } from "./product-share";
@@ -488,6 +489,9 @@ function ListingDetail({ item }: { item: Listing }) {
   const [photoIndex, setPhotoIndex] = useState(0);
   const touchStart = useRef<number | null>(null);
   const [message, setMessage] = useState("");
+  const [cartAddition,setCartAddition] = useState<DemoCartAddition>();
+  const addToCart = useRef<HTMLButtonElement>(null);
+  const quantityField = useRef<HTMLInputElement>(null);
   const variants = retailVariants(item);
   const shop = item.section === "shop";
   const requested = shop ? requestedProductVariant(params, item.id) : null;
@@ -503,7 +507,6 @@ function ListingDetail({ item }: { item: Listing }) {
     if (length > 1) setPhotoIndex((index) => (index + direction + length) % length);
   }
   const price = item.section === "shop" ? variant.price : (item.price ?? 0);
-  const cartKey = variant.cartKey;
   const remainingCartQuantity = availableCartUnits(variant, demo.cart);
   const validQuantity = Number.isInteger(quantity) && quantity >= 1 && quantity <= remainingCartQuantity;
   const { product: sourcingProduct, offers: supplierOffers } = productSourcing(item.id, variant.id);
@@ -522,6 +525,7 @@ function ListingDetail({ item }: { item: Listing }) {
     setFailedPhoto(undefined);
     setQuantity(initialQuantity);
     setMessage("");
+    setCartAddition(undefined);
   }, [variant.id, initialQuantity]);
   const isGroup = item.section === "together";
   const membership = demo.groups[item.id] ?? 0;
@@ -625,6 +629,7 @@ function ListingDetail({ item }: { item: Listing }) {
     </div>;
   const purchase = <div className={shop ? "pdp-purchase-controls" : "record detail-actions"}>
           {shop && <><span className="eyebrow">{item.category}</span><h1>{item.name}</h1>
+            <p className="pdp-maker">No verified product reviews yet</p>
             {item.detail && <p className="pdp-maker">{item.detail}</p>}</>}
           {item.section === "shop" && item.quoteOnly && <><h2>Request a quote</h2><Link className="button" to={`/connect?kind=Manufacturing&product=${encodeURIComponent(item.name)}`}>Request quotation</Link></>}
           {item.section === "shop" && !item.quoteOnly && (
@@ -643,11 +648,15 @@ function ListingDetail({ item }: { item: Listing }) {
               <label>
                 Quantity
                 <input
+                  ref={quantityField}
                   min={1}
                   max={Math.max(1, remainingCartQuantity)}
                   type="number"
                   value={Number.isNaN(quantity) ? "" : quantity}
-                  onChange={(event) => setQuantity(event.target.valueAsNumber)}
+                  onChange={(event) => {
+                    setQuantity(event.target.valueAsNumber);
+                    setCartAddition(undefined);
+                  }}
                 />
               </label>
               </div>
@@ -665,18 +674,16 @@ function ListingDetail({ item }: { item: Listing }) {
                     ? "This variant is out of stock in the demo catalogue."
                   : remainingCartQuantity === 0
                     ? "No more units of this variant can be added."
-                    : `Enter a quantity from 1 to ${remainingCartQuantity}.`}
+                    : quantity > remainingCartQuantity
+                      ? `Only ${remainingCartQuantity} more units can be added.`
+                      : "Enter a whole quantity of at least 1."}
               </p>
               <div className="actions pdp-buy-actions">
                 <button
+                  ref={addToCart}
                   className="button"
                   disabled={!validQuantity}
-                  onClick={() => {
-                    const state=useDemo.getState();
-                    if (!Number.isInteger(quantity) || quantity<1 || quantity>availableCartUnits(variant,state.cart)) return;
-                    state.setCart(cartKey, (state.cart[cartKey] ?? 0) + quantity);
-                    setMessage("Added to your sample cart.");
-                  }}
+                  onClick={() => setCartAddition(demo.addCartVariant(item.id,variant.id,quantity))}
                 >
                   Add to cart
                 </button>
@@ -689,6 +696,16 @@ function ListingDetail({ item }: { item: Listing }) {
                     : "Save to wishlist"}
                 </button>
               </div>
+              <span role="status" className="pdp-cart-status">
+                {cartAddition?.ok ? `Added ${cartAddition.quantity} × ${cartAddition.variant} to your sample cart.` :
+                  cartAddition?.reason === "limit" ? `Only ${cartAddition.remaining} more units can be added.` :
+                  cartAddition?.reason === "invalid" ? "Enter a whole quantity of at least 1." :
+                  cartAddition ? "This variant cannot be added." : ""}
+              </span>
+              {cartAddition?.ok && <CartAddConfirmation added={cartAddition} onDismiss={()=>{
+                (addToCart.current?.disabled ? quantityField.current : addToCart.current)?.focus();
+                setCartAddition(undefined);
+              }} />}
               {!marketClient && item.id==="globe-lamp" && variant.id==="gift" && <DemoRestockControls />}
               {!variant.stock && <div className="actions" aria-label="Out-of-stock options">
                 {variants.filter((entry)=>entry.stock>0).map((entry)=><button className="outline" type="button" key={entry.id} onClick={()=>selectVariant(entry.id)}>
@@ -920,6 +937,7 @@ function ListingDetail({ item }: { item: Listing }) {
       ]} />
     </PdpSection>
     <PdpBuyingOptions item={item} variantId={variant.id} label={variant.label} quantity={quantity}
+      showCartLink={!cartAddition?.ok}
       retailAvailable={variant.stock>0 && !item.quoteOnly} nearbyProduct={nearbyProduct} canSource={!!supplierOffers.length || !!item.quoteOnly} />
     <div className="record pdp-section">
       <div className="actions">

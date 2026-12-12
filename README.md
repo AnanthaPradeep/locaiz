@@ -93,4 +93,6 @@ See [Post-confirmation order changes](docs/POST-CONFIRMATION-CHANGES.md) for sco
 
 [Share This Variant](docs/SHARE-THIS-VARIANT.md) documents public exact-SKU links, device sharing and current stock on shared product pages.
 
+[PDP V4](docs/PDP-V4.md) documents connected verified reviews and variant-aware demo cart confirmation.
+
 [Product Q&A](docs/PRODUCT-QA.md) adds private product questions, reviewed public seller answers, and an exact variant enquiry handoff.

@@ -64,8 +64,27 @@ export type RetailVariant = {
 };
 
 export function availableCartUnits(variant: RetailVariant, cart: Record<string, number>) {
-  return Math.max(0, variant.stock - (cart[variant.cartKey] ?? 0));
+  return Math.max(0, Math.min(99, variant.stock) - (cart[variant.cartKey] ?? 0));
 }
+
+export function demoCartLines(cart: Record<string, number>, catalogue: readonly Listing[]) {
+  return Object.entries(cart).flatMap(([key, quantity]) => {
+    if (quantity <= 0) return [];
+    const product = catalogue.find(item => item.section === "shop" && item.id === key.split(":")[0]);
+    const variant = product && retailVariants(product).find(entry => entry.cartKey === key);
+    return product && variant ? [{ key, product, quantity, variant: variant.label, price: variant.price,
+      stock: variant.stock, photo: variant.photos[0], sku: variant.sku }] : [];
+  });
+}
+
+export function demoCartSubtotal(lines: readonly {price:number; quantity:number}[]) {
+  return lines.reduce((total,line) => total + line.price * line.quantity, 0);
+}
+
+export type DemoCartAddition =
+  | { ok: false; reason: "invalid" | "unavailable" | "limit"; remaining: number }
+  | { ok: true; key: string; product: string; variant: string; sku: string; photo?: string;
+      quantity: number; unitPrice: number; lineSubtotal: number; cartSubtotal: number };
 
 export function retailVariants(item: Listing): RetailVariant[] {
   if (item.demoVariants) {

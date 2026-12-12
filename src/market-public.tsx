@@ -28,7 +28,7 @@ import {
   signMarketFile,
   trustLabels,
 } from "./market-foundation";
-import { PublicReviews } from "./market-reviews";
+import { PdpReviewRating, PublicReviews } from "./market-reviews";
 import { StorefrontStory } from "./market-storefront";
 import { formatMinor } from "./sourcing/catalog";
 import { publishedCatalogue, publishedPageSize } from "./sourcing/repository";
@@ -310,6 +310,7 @@ export function PublishedProduct({ id }: { id: string }) {
         purchase={<div className="pdp-purchase-controls">
         <span className="eyebrow">{item.sourcing_categories?.name}</span>
         <h1>{item.name}</h1>
+        <PdpReviewRating product={id} />
         {maker && <p className="pdp-maker">{maker}</p>}
         <p className="pdp-offer-summary">{offers.isError ? "Published prices could not be confirmed." :
           variant && offers.isPending ? "Checking published prices." :
@@ -418,7 +419,7 @@ export function PublishedProduct({ id }: { id: string }) {
           </article>
         ))}</div>
       </section>
-      {item.owner_business_id && <PublicReviews business={item.owner_business_id} product={item.id} />}
+      <PublicReviews key={id} product={id} />
       <RecentlyViewed layout="pdp" exclude={id} />
       {variant && <ProductQuestions product={id} variant={variant.id}
         variantName={variant.name} category={item.sourcing_categories?.name ?? ""} quantity={initialQuantity}

@@ -49,7 +49,7 @@ for (const theme of ["light","dark"] as const) {
       await page.screenshot({path:info.outputPath("pdp-v3-"+theme+"-"+width+"x"+height+".png")});
     }
     await cart.click();
-    await expect(main.getByText("Added to your sample cart.")).toBeVisible();
+    await expect(main.getByRole("region",{name:"Added to cart",exact:true})).toBeVisible();
     await main.getByRole("link",{name:"View cart"}).click();
     await expect(main.getByText(/Gift packaging ·/)).toBeVisible();
   });

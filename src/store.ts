@@ -9,6 +9,8 @@ import type { SourcingRequest } from "./sourcing/catalog";
 import { emptyShortlist, type MakerShortlist } from "./saved-makers";
 import { upsertProject, type SourcingProject } from "./sourcing-projects";
 import type { BriefRevision } from "./project-brief";
+import { findListings } from "./catalog";
+import { availableCartUnits, demoCartLines, demoCartSubtotal, retailVariants, type DemoCartAddition } from "./product-commerce";
 
 export type RequirementDetails = QuoteContext & { budget?: number; budgetCurrency?: string; specifications?: string; buyerIntent?: BuyerIntent };
 export type QuoteDecision = {
@@ -67,6 +69,7 @@ type DemoState = Record<Collection, Activity[]> & {
   profile: string;
   business: string;
   setCart: (id: string, quantity: number) => void;
+  addCartVariant: (product: string, variant: string, quantity: number) => DemoCartAddition;
   clearCart: () => void;
   checkout: (detail: string) => void;
   toggleLike: (id: string) => void;
@@ -95,7 +98,7 @@ function applyTheme(theme: DemoState["theme"]) {
 
 export const useDemo = create<DemoState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       sourcingProjects: [],
       demoBriefRevisions: {},
       saveDemoBriefRevisions: (id, revisions) => set((state) => ({ demoBriefRevisions: { ...state.demoBriefRevisions, [id]: revisions } })),
@@ -182,6 +185,24 @@ export const useDemo = create<DemoState>()(
         set((state) => ({
           cart: { ...state.cart, [id]: Math.max(0, Math.min(99, quantity)) },
         })),
+      addCartVariant: (productId, variantId, quantity) => {
+        const { cart, includeAlertSample } = get();
+        const catalogue = findListings("", "shop", undefined, undefined, includeAlertSample);
+        const product = catalogue.find(item => item.id === productId && !item.quoteOnly);
+        const variant = product && retailVariants(product).find(item => item.id === variantId);
+        if (!product || !variant || !variant.stock) return { ok: false, reason: "unavailable", remaining: 0 };
+        const remaining = availableCartUnits(variant, cart);
+        if (!Number.isSafeInteger(quantity) || quantity < 1) return { ok: false, reason: "invalid", remaining };
+        if (quantity > remaining) return { ok: false, reason: "limit", remaining };
+        const next = { ...cart, [variant.cartKey]: (cart[variant.cartKey] ?? 0) + quantity };
+        const result: DemoCartAddition = {
+          ok: true, key: variant.cartKey, product: product.name, variant: variant.label, sku: variant.sku,
+          photo: variant.photos[0], quantity, unitPrice: variant.price, lineSubtotal: variant.price * quantity,
+          cartSubtotal: demoCartSubtotal(demoCartLines(next, catalogue)),
+        };
+        set({ cart: next });
+        return result;
+      },
       clearCart: () => set({ cart: {} }),
       checkout: (detail) =>
         set((state) => {
