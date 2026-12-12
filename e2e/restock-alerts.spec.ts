@@ -77,6 +77,8 @@ test("@market exact-variant restock is durable, concurrent-safe, and account iso
     await receiver.close();
   }
   await page.goto(url!);
+  await page.reload();
+  await expect(page.getByText("Gift packaging is out of stock.",{exact:true})).toBeVisible();
   await page.getByRole("link",{name:"Sign in to save alert"}).click();
   await page.getByLabel("Email").fill("buyer-a@stock.example.com");
   await page.getByLabel("Password").fill(password!);
