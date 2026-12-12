@@ -9,6 +9,8 @@ for (const theme of ["light", "dark"]) {
     await expect(grid.locator(".plp-card")).toHaveCount(12);
     for (const [width, height] of [[1440,900], [1280,800], [1024,768], [900,650], [768,900], [430,932], [390,844], [360,780], [320,700]]) {
       await page.setViewportSize({ width, height });
+      await expect(grid.locator(".pdp-review-stars svg").first()).toBeVisible();
+      if (width <= 430) await expect.poll(() => page.locator(".catalogue-toolbar").evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
       await expect.poll(() => grid.evaluate(node => {
         if (document.documentElement.scrollWidth > window.innerWidth) return false;
         const rows = new Map<number, number>();
@@ -108,14 +110,14 @@ test("@market connected PLP groups suppliers and batches verified product scores
   page.on("request", request => {
     if (request.url().endsWith("/rpc/market_plp_review_summaries")) lookups.push(request.postDataJSON().subject_products);
   });
-  await page.goto("/#/shop?q=CI+PDP+Review+Fixture");
+  await page.goto("/#/shop?q=CI+PLP+Review+Fixture");
   const results = page.getByRole("region", { name: "Published marketplace listings" });
   await expect(results.getByText("2 published offers")).toBeVisible();
   const card = results.locator(".plp-card");
   await expect(card).toHaveCount(1);
   const rating = card.getByRole("link", { name: "Rated 3.7 out of 5 based on 16 verified product reviews" });
   await expect(rating.getByText("(16)", { exact: true })).toBeVisible();
-  expect(lookups).toEqual([["market-pdp-review-fixture"]]);
+  expect(lookups).toEqual([["market-plp-review-fixture"]]);
   await card.getByRole("button", { name: "Standard", exact: true }).click();
   await expect(card.getByText(/MOQ 5/)).toBeVisible();
   await expect(card.getByText("Availability requires supplier confirmation")).toBeVisible();

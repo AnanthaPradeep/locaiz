@@ -81,6 +81,7 @@ test("product card uses one native anchor over its image and whitespace", async 
   await expect(middleTab).toHaveURL(detail);
   await middleTab.close();
   const whitespace = await card.locator(".card-copy").evaluate((node) => {
+    node.scrollIntoView({ block: "end", behavior: "instant" });
     const bounds = node.getBoundingClientRect();
     return { x: bounds.x + 5, y: bounds.bottom - 5 };
   });

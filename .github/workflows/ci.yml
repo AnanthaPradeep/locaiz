@@ -122,6 +122,7 @@ jobs:
             test-results/product-qa-*/error-context.md
             test-results/product-box-contents-*/error-context.md
             test-results/pdp-v4-*/error-context.md
+            test-results/plp-v2-*/error-context.md
           if-no-files-found: ignore
       - if: always()
         run: supabase stop

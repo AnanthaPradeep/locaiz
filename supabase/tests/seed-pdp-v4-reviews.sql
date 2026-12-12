@@ -11,18 +11,23 @@ declare
   thread uuid;
   quote uuid;
   purchase uuid;
-  fixture_product text := 'market-pdp-review-fixture';
+  fixture_product text;
   sku text;
 begin
   insert into public.sourcing_businesses(id,name,base_id,roles,trust_state,published)
     values(other_supplier,'PDP Review Fixture Supplier','journey-browser-place',array['Retailer'],'verified',true);
+  foreach fixture_product in array array['market-pdp-review-fixture','market-plp-review-fixture'] loop
   insert into public.sourcing_products(id,name,category_id,owner_business_id,publication_state)
-    values(fixture_product,'CI PDP Review Fixture','market-handmade',owner,'published');
+    values(fixture_product,case when fixture_product='market-plp-review-fixture' then 'CI PLP Review Fixture' else 'CI PDP Review Fixture' end,
+      'market-handmade',case when fixture_product='market-pdp-review-fixture' then owner end,'published');
   insert into public.sourcing_variants(product_id,id,name)
     values(fixture_product,'GIFT','Gift packaging'),(fixture_product,'STANDARD','Standard');
   insert into public.sourcing_offers(product_id,variant_id,business_id,method,currency,minimum_quantity,custom_order,published)
-    values(fixture_product,'GIFT',owner,'Quote only','INR',1,true,true),
-          (fixture_product,'STANDARD',other_supplier,'Quote only','INR',5,false,true);
+    values(fixture_product,'GIFT',owner,'Quote only','INR',1,true,true);
+  if fixture_product='market-plp-review-fixture' then
+    insert into public.sourcing_offers(product_id,variant_id,business_id,method,currency,minimum_quantity,custom_order,published)
+      values(fixture_product,'STANDARD',other_supplier,'Quote only','INR',5,false,true);
+  end if;
 
   for i in 1..18 loop
     business := case when i%2=0 then other_supplier else owner end;
@@ -37,15 +42,16 @@ begin
         jsonb_build_object('requirement',jsonb_build_object('product_id',fixture_product,'variant_id',sku,'destination','Private fixture destination')))
       returning id into purchase;
     insert into public.market_reviews(id,order_id,buyer_id,business_id,product_id,target,rating,body,state,created_at)
-      values(md5('pdp-v4-product-'||i)::uuid,purchase,buyer,business,fixture_product,'product',
+      values(md5(fixture_product||'-'||i)::uuid,purchase,buyer,business,fixture_product,'product',
         case when i<=12 then 4 when i<=16 then (array[5,3,2,1])[i-12] else 5 end,
         'PDP fixture product review '||i,
         case when i=17 then 'pending' when i=18 then 'hidden' else 'published' end,
         timestamptz '2026-12-01 12:00:00+00');
-    if i=1 then
+    if i=1 and fixture_product='market-pdp-review-fixture' then
       insert into public.market_reviews(order_id,buyer_id,business_id,target,rating,body,state)
         values(purchase,buyer,business,'supplier',5,'PDP fixture supplier review','published');
     end if;
+  end loop;
   end loop;
 end $$;
 
@@ -67,6 +73,9 @@ begin
       where review_count=16 and average_rating=3.7)
     or exists(select 1 from public.market_plp_review_summaries(array_fill('market-pdp-review-fixture'::text,array[25])))
   then raise exception 'PLP review batch must match public product totals and reject oversized lookups'; end if;
+  if (select count(*) from public.sourcing_offers where product_id='market-plp-review-fixture') <> 2 then
+    raise exception 'Public PLP fixture must expose both offers through policy';
+  end if;
   if not exists(select 1 from public.market_review_page(null,'market-pdp-review-fixture',4::smallint,null,null)
     where purchased_variant='Gift packaging') or not exists(
       select 1 from public.market_review_page(null,'market-pdp-review-fixture',1::smallint,null,null) where purchased_variant is null

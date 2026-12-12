@@ -582,7 +582,7 @@ h3 {
 .plp-card-actions > .plp-primary { flex-basis: 100%; justify-content: center; text-align: center; }
 .plp-card-actions > * { min-height: 44px; max-width: 100%; white-space: normal; }
 .plp-card .plp-rating-link { align-self: flex-start; width: fit-content; margin: 6px 0; }
-.plp-card .plp-rating-link svg { margin: 0; }
+.plp-card .plp-rating-link svg { display: block; margin: 0; }
 .plp-card .card-copy { gap: 4px; }
 .plp-card .plp-buying-detail { margin: 0; }
 .plp-card .card-copy .plp-card-actions a { margin: 0; align-items: center; }
@@ -1434,18 +1434,16 @@ progress {
     margin-block: 10px;
   }
   .catalogue-toolbar {
-    position: sticky;
-    top: 0;
-    z-index: 3;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-block: 5px 8px;
-    background: var(--paper);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
   }
   .catalogue-toolbar > * {
-    flex: none;
-    white-space: nowrap;
+    min-width: 0;
+    white-space: normal;
   }
+  .catalogue-toolbar > a:first-child { grid-column: 1 / -1; }
+  .catalogue-toolbar :is(select, input) { width: 100%; min-width: 0; }
 }
 
 .saved-controls { margin-block: 1rem; }
