@@ -59,7 +59,6 @@ export function HomeCollection({ label, layout, items }: {
     {count > 0 && last > 0 && <div className="home-collection-controls">
       <button type="button" className="outline" aria-label={`Previous ${label}`} aria-controls={trackId}
         aria-disabled={first === 0} onClick={() => scrollToCard(anchor.current - count)}><ChevronLeft size={20} aria-hidden="true" /></button>
-      <span role="status">{first + 1}–{first + count} of {items.length}</span>
       <button type="button" className="outline" aria-label={`Next ${label}`} aria-controls={trackId}
         aria-disabled={first >= last} onClick={() => scrollToCard(anchor.current + count)}><ChevronRight size={20} aria-hidden="true" /></button>
     </div>}

@@ -20,6 +20,8 @@ Shop product pages use [PDP V2](PDP-V2.md) for responsive details, variant stock
 
 Home, PDP and Account show the active browser profile's actual Shop visits from the demo and published catalogues, newest first. See [Recently viewed products](RECENTLY-VIEWED-PRODUCTS.md).
 
+Carousel toolbars show only the navigation arrows. The scrollbar still exposes the current range to screen readers.
+
 ## Orders that need attention
 
 Buyer and maker Orders views consolidate eligible tasks into one row per order. The connected views use existing order and batch data. See [order attention](ORDERS-THAT-NEED-ATTENTION.md).
