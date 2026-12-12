@@ -10,7 +10,7 @@ for (const theme of ["light","dark"]) {
     test.setTimeout(120_000);
     await page.goto(headphones);
     if (theme==="dark") await page.getByRole("button",{name:"Switch to dark theme"}).click();
-    await expect(page.getByText("No verified product reviews yet")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Demo rating.*4\.5 out of 5/ })).toBeVisible();
     const buy=page.getByRole("button",{name:"Add to cart",exact:true}).first();
     const panel=page.getByRole("region",{name:"Added to cart",exact:true});
     const variant=page.getByLabel("Variant",{exact:true});
@@ -54,6 +54,33 @@ for (const theme of ["light","dark"]) {
     await expect(page.getByRole("heading",{name:"Total ₹25,595",exact:true})).toBeVisible();
   });
 }
+
+test("only the demo headphones show a labelled rating preview and sample reviews", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(headphones + "?item=studio-headphones&sku=gift&qty=2");
+  const rating = page.getByRole("button", { name: "Demo rating · 4.5 out of 5 · 4 sample reviews" });
+  await expect(rating.locator("svg")).toHaveCount(10);
+  await rating.press("Enter");
+  const reviews = page.getByRole("region", { name: "Demo ratings & reviews" });
+  await expect(reviews.getByRole("heading", { name: "Demo ratings & reviews" })).toBeFocused();
+  await expect(page.getByLabel("Variant", { exact: true })).toHaveValue("gift");
+  await expect(page.getByLabel("Quantity", { exact: true })).toHaveValue("2");
+  await expect(reviews.getByRole("list", { name: "Rating breakdown" }).getByRole("listitem")).toHaveCount(5);
+  await expect(reviews.getByRole("article")).toHaveCount(2);
+  await reviews.getByRole("button", { name: "View more sample reviews" }).click();
+  await expect(reviews.getByRole("article")).toHaveCount(4);
+  await expect(reviews.getByText("Verified purchase", { exact: true })).toHaveCount(0);
+  const filter = reviews.getByLabel("Filter sample reviews");
+  await filter.selectOption("4");
+  await expect(reviews.getByText("4 out of 5 · Sample review", { exact: true })).toHaveCount(2);
+  await filter.selectOption("1");
+  await expect(reviews.getByText("No sample reviews for this rating.")).toBeVisible();
+  await expect(page.locator('section[aria-labelledby="pdp-demo-reviews"] + *').getByText("Questions & answers", { exact: true })).toBeVisible();
+
+  await page.goto("/#/listing/shop/globe-lamp");
+  await expect(page.getByText("No verified product reviews yet", { exact: true })).toBeVisible();
+  await expect(reviews).toHaveCount(0);
+});
 
 test("stock limits never display an add confirmation for unavailable quantities",async({page})=>{
   await page.goto(headphones+"?item=studio-headphones&sku=gift");

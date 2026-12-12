@@ -2,7 +2,7 @@
 
 Connected product pages show a rating shortcut beside the title and a verified reviews section below buying offers. The shortcut moves focus to the review heading. The selected variant and quantity are preserved. Seller Q&A stays at the end of the page.
 
-Demo product pages show an empty reviews state and confirm successful cart additions inline. Connected quote listings continue through their existing enquiry and RFQ routes.
+Demo product pages confirm successful cart additions inline. Studio Wireless Headphones shows a labelled sample rating and review section above Questions & Answers. Other demo products show an empty reviews state. Connected quote listings continue through their existing enquiry and RFQ routes.
 
 - [Verified reviews](VERIFIED-REVIEWS.md)
 - [Add-to-cart confirmation](ADD-TO-CART-CONFIRMATION.md)

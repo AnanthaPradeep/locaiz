@@ -2,6 +2,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Star } from "lucide-react";
 import { jumpToPdpSection } from "./pdp-content";
+import { PdpRatingBreakdown } from "./pdp-rating-breakdown";
 import { reviewBreakdown, splitReviewPage, stars, type PublicReview, type ReviewCursor, type ReviewSummary } from "./pdp-review-summary";
 import { useMarketMutation, useMarketSession } from "./market-account";
 import { formText, marketClient } from "./market-foundation";
@@ -183,13 +184,7 @@ export function PublicReviews({ business = null, product = null }: {
       </p>}
       {overview.isSuccess && (overview.data.review_count > 0 ? <>
         <p>{overview.data.average_rating} out of 5 from {overview.data.review_count} verified {product ? "product" : "supplier"} reviews</p>
-        <ul className="pdp-review-breakdown" aria-label="Rating breakdown">
-          {breakdown.map(({rating,count,percent}) => <li key={rating}>
-            <span>{rating} {rating===1 ? "star" : "stars"}</span>
-            <span className="pdp-rating-bar" aria-hidden="true"><span style={{width: percent+"%"}} /></span>
-            <span>{count} ({percent}%)</span>
-          </li>)}
-        </ul>
+        <PdpRatingBreakdown rows={breakdown} />
         <div className="actions pdp-review-filters">
           <label>Filter reviews
             <select value={star ?? ""} onChange={event => setStar(event.target.value ? Number(event.target.value) : null)}>

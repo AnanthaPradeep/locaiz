@@ -41,6 +41,8 @@ import { requestedProductVariant } from "./product-share";
 import { VariantComparison } from "./variant-comparison-dialog";
 import { PdpDetailNav, PdpFacts, PdpGalleryControls, PdpSection, PdpSectionJump } from "./pdp-content";
 import { ProductQuestions } from "./product-qa";
+import { demoReviewedProduct } from "./demo-product-reviews";
+import { PdpDemoReviewRating, PdpDemoReviews } from "./pdp-demo-reviews";
 import { BoxDetails,BoxSummary,boxSectionId } from "./pdp-box-contents";
 import { demoPackage } from "./demo-box-contents";
 import { recommendProducts } from "./pdp-recommendations";
@@ -629,7 +631,7 @@ function ListingDetail({ item }: { item: Listing }) {
     </div>;
   const purchase = <div className={shop ? "pdp-purchase-controls" : "record detail-actions"}>
           {shop && <><span className="eyebrow">{item.category}</span><h1>{item.name}</h1>
-            <p className="pdp-maker">No verified product reviews yet</p>
+            {item.id === demoReviewedProduct ? <PdpDemoReviewRating /> : <p className="pdp-maker">No verified product reviews yet</p>}
             {item.detail && <p className="pdp-maker">{item.detail}</p>}</>}
           {item.section === "shop" && item.quoteOnly && <><h2>Request a quote</h2><Link className="button" to={`/connect?kind=Manufacturing&product=${encodeURIComponent(item.name)}`}>Request quotation</Link></>}
           {item.section === "shop" && !item.quoteOnly && (
@@ -1033,6 +1035,7 @@ function ListingDetail({ item }: { item: Listing }) {
         }))} />
       </section>)}
       {shop && <RecentlyViewed layout="pdp" exclude={item.id} />}
+      {shop && item.id === demoReviewedProduct && <PdpDemoReviews />}
       {shop && variant && <ProductQuestions product={item.id} variant={variant.id}
         variantName={variant.label} category={item.category} demo />}
     </Page>
