@@ -826,6 +826,17 @@ label > select {
   }
 }
 .pdp-buy-actions > button { min-height: 44px; }
+.pdp-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.pdp-share > button { min-height: 44px; }
+.pdp-share-status { color: var(--muted); }
+.pdp-share > label { flex: 0 0 100%; min-width: 0; }
+.pdp-share-alternatives :is(p,ul) { margin-block: 0; }
 @media (max-width: 479px) {
   .pdp-buy-actions > .button { width: 100%; }
   .pdp-purchase-fields { grid-template-columns: minmax(0, 1fr) minmax(84px, .45fr); }

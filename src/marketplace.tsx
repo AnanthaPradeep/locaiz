@@ -9,7 +9,7 @@ import { OfferComparison } from "./offer-comparison-dialog";
 import { buyingQuantity } from "./offer-comparison";
 import { destinationFromParams,destinationLabel } from "./landed-cost";
 import { shopCategories } from "./demo-retail";
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useMatch, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -36,6 +36,8 @@ import { Missing, Page } from "./page";
 import { stockEnabled, stockPath } from "./stock/config";
 import { availableCartUnits, productSourcing, retailVariants, togetherListing } from "./product-commerce";
 import { PdpLayout } from "./pdp-layout";
+import { ProductShare, SharedVariantUnavailable } from "./product-share-control";
+import { requestedProductVariant } from "./product-share";
 import { VariantComparison } from "./variant-comparison-dialog";
 import { PdpDetailNav, PdpFacts, PdpGalleryControls, PdpSection, PdpSectionJump } from "./pdp-content";
 import { ProductQuestions } from "./product-qa";
@@ -113,8 +115,9 @@ export default function Marketplace() {
     const item = findListings("", active?.id as Section, undefined, undefined, includeAlertSample).find(
       (entry) => entry.id === id && entry.section === section,
     );
-    const linkedVariant = params.get("item") === id ? params.get("sku") : null;
-    return item ? <ListingDetail key={JSON.stringify([item.id,linkedVariant])} item={item} /> : <Missing />;
+    if (!item && section === "shop" && params.has("sku"))
+      return <Page title="Product unavailable"><Link className="text-link" to="/shop">Back to Shop</Link></Page>;
+    return item ? <ListingDetail key={item.id} item={item} /> : <Missing />;
   }
   if (!search && !active) return <Missing />;
   if (section === "connect")
@@ -482,17 +485,19 @@ function ListingDetail({ item }: { item: Listing }) {
   const session = useMarketSession();
   const viewer = session?.user.id;
   const viewerReady = !marketClient || session !== undefined;
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const intent = parseIntent(params);
-  const [quantity, setQuantity] = useState(intent.item === item.id ? intent.quantity ?? 1 : 1);
-  const [option, setOption] = useState(intent.item === item.id ? intent.sku || "standard" : "standard");
+  const initialQuantity = intent.item === item.id ? intent.quantity ?? 1 : 1;
+  const [quantity, setQuantity] = useState(initialQuantity);
   const [photoIndex, setPhotoIndex] = useState(0);
   const touchStart = useRef<number | null>(null);
   const [message, setMessage] = useState("");
   const variants = retailVariants(item);
-  const variant = variants.find((entry) => entry.id === option) ?? variants[0];
-  const demoBox=variant ? demoPackage(item.id,variant.id) : null;
   const shop = item.section === "shop";
+  const requested = shop ? requestedProductVariant(params, item.id) : null;
+  const selectedVariant = variants.find((entry) => entry.id === requested);
+  const variant = selectedVariant ?? variants.find((entry)=>entry.id==="standard") ?? variants[0];
+  const demoBox=variant ? demoPackage(item.id,variant.id) : null;
   const nearbyProduct = ["studio-headphones", "audio-pads"].includes(item.id);
   const photo = variant.photos[photoIndex];
   const [failedPhoto, setFailedPhoto] = useState<string>();
@@ -510,11 +515,19 @@ function ListingDetail({ item }: { item: Listing }) {
   const recent = viewerReady ? recentProducts((viewer ? demo.recentByAccount[viewer] : demo.recent) ?? [],demo.includeAlertSample) : [];
   const recommendations = shop ? recommendProducts(item,products,price,recent) : undefined;
   function selectVariant(id: string) {
-    setOption(id);
-    setPhotoIndex(0);
-    setQuantity(1);
-    setMessage("");
+    const next = new URLSearchParams(params);
+    next.set("item", item.id);
+    next.set("sku", id);
+    next.delete("qty");
+    next.delete("restocked");
+    setParams(next);
   }
+  useLayoutEffect(() => {
+    setPhotoIndex(0);
+    setFailedPhoto(undefined);
+    setQuantity(initialQuantity);
+    setMessage("");
+  }, [variant.id, initialQuantity]);
   const isGroup = item.section === "together";
   const membership = demo.groups[item.id] ?? 0;
   const groupUnits = groupSeed + membership;
@@ -522,6 +535,12 @@ function ListingDetail({ item }: { item: Listing }) {
   useEffect(() => {
     if (item.section === "shop" && viewerReady) demo.visit(item.id, viewer);
   }, [item.id, item.section, demo.visit, viewer, viewerReady]);
+  if (requested !== null && !selectedVariant) {
+    return <Page title={item.name} label={item.category}>
+      <SharedVariantUnavailable product={item.id} variants={variants.map(({id,label})=>({id,name:label}))} />
+      <Link className="text-link" to="/shop">Back to Shop</Link>
+    </Page>;
+  }
   function book(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -690,6 +709,8 @@ function ListingDetail({ item }: { item: Listing }) {
               </div>}
             </>
           )}
+          {shop && <ProductShare key={variant.id} product={item.id} variant={variant.id}
+            productName={item.name} variantName={variant.label} />}
           {item.section === "nearby" && (
             <>
               <h2>{item.city}</h2>

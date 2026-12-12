@@ -1,5 +1,6 @@
 ﻿import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import type { ReactNode } from "react";
 import { marketClient, signMarketFile } from "./market-foundation";
 import { useMarketSession } from "./market-account";
 import { restockHref } from "./restock-model";
@@ -48,8 +49,9 @@ function useManageAlert(key: unknown[]) {
   });
 }
 
-export function VariantRestock({ product, variant, label, fromNotification, showAvailability = true }: {
+export function VariantRestock({ product, variant, label, fromNotification, showAvailability = true, soldOutAlternatives }: {
   product: string; variant: string; label: string; fromNotification: boolean; showAvailability?: boolean;
+  soldOutAlternatives?: ReactNode;
 }) {
   const cache = useQueryClient();
   const { user, key, alerts } = useAlerts();
@@ -67,18 +69,22 @@ export function VariantRestock({ product, variant, label, fromNotification, show
   });
   const active = alerts.data?.find(row=>row.status==="active" && row.product_id===product && row.variant_id===variant);
   const status = availability.data;
+  const soldOut = status==="sold_out" && !availability.isFetching && !availability.isError;
   return <div className="market-stack">
     {showAvailability && <p role="status">{availability.isError ? "Current availability could not be confirmed." :
       availability.isFetching ? "Checking current availability." :
       status==="available" ? label + " is available." : status==="sold_out" ?
       label + (fromNotification ? " is currently out of stock again." : " is out of stock.") :
       "Stock availability is not confirmed. Ask the supplier."}</p>}
+    {showAvailability && availability.isError && <button type="button" className="outline"
+      onClick={()=>void availability.refetch()}>Retry availability</button>}
     {active ? <div className="actions">
       <p role="status">Alert saved for {label}</p>
       <button className="outline" disabled={manage.isPending} onClick={()=>manage.mutate({id:active.id,action:"cancel"})}>Cancel alert</button>
-    </div> : status==="sold_out" && !availability.isFetching && !availability.isError &&
+    </div> : soldOut &&
       (user ? <button className="outline" disabled={subscribe.isPending} onClick={()=>subscribe.mutate()}>Notify me when back</button> :
         <Link className="outline" to={"/account/sign-in?" + new URLSearchParams({ restockProduct: product, restockVariant: variant })}>Sign in to save alert</Link>)}
+    {soldOut && soldOutAlternatives}
     {manage.isSuccess && !active && <p role="status">Restock alert cancelled.</p>}
     {(subscribe.isError || manage.isError || alerts.isError) && <p role="alert">Could not update or load your alert. Please retry.</p>}
   </div>;
