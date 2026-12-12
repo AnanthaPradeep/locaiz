@@ -47,9 +47,11 @@ for (const theme of ["light","dark"]) {
     await expect(panel).toHaveCount(0);
     await page.getByRole("button",{name:"Save to wishlist",exact:true}).click();
     await page.getByRole("link",{name:"View cart",exact:true}).click();
+    await expect(page).toHaveURL(/#\/account\/cart$/);
+    await expect(page.getByRole("heading",{name:"Your cart",exact:true})).toBeVisible();
     await expect(page.getByText(/Gift packaging ·/)).toBeVisible();
     await expect(page.getByText(/Standard ·/)).toBeVisible();
-    await expect(page.getByText("₹25,595",{exact:true}).first()).toBeVisible();
+    await expect(page.getByRole("heading",{name:"Total ₹25,595",exact:true})).toBeVisible();
   });
 }
 
