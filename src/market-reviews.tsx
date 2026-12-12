@@ -1,8 +1,8 @@
 ﻿import { useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Star } from "lucide-react";
 import { jumpToPdpSection } from "./pdp-content";
 import { PdpRatingBreakdown } from "./pdp-rating-breakdown";
+import { PdpRatingValue } from "./pdp-rating-value";
 import { reviewBreakdown, splitReviewPage, stars, type PublicReview, type ReviewCursor, type ReviewSummary } from "./pdp-review-summary";
 import { useMarketMutation, useMarketSession } from "./market-account";
 import { formText, marketClient } from "./market-foundation";
@@ -142,10 +142,11 @@ export function PdpReviewRating({ product }: { product: string }) {
   </div>;
   const summary = review.data;
   if (!summary.review_count) return <p className="pdp-maker">No verified product reviews yet</p>;
+  const ratingLabel = `${summary.average_rating} out of 5 · ${summary.review_count} verified product ${summary.review_count === 1 ? "review" : "reviews"}`;
   return <button className="pdp-review-jump" type="button"
+    aria-label={ratingLabel}
     onClick={event => jumpToPdpSection(event.currentTarget, pdpReviewsId)}>
-    <Star size={16} aria-hidden="true" />
-    <span>{summary.average_rating} out of 5 · {summary.review_count} verified product {summary.review_count===1 ? "review" : "reviews"}</span>
+    <PdpRatingValue rating={summary.average_rating ?? 0} count={summary.review_count} />
   </button>;
 }
 
@@ -183,7 +184,9 @@ export function PublicReviews({ business = null, product = null }: {
         <button className="outline" onClick={() => void overview.refetch()}>Retry reviews</button>
       </p>}
       {overview.isSuccess && (overview.data.review_count > 0 ? <>
-        <p>{overview.data.average_rating} out of 5 from {overview.data.review_count} verified {product ? "product" : "supplier"} reviews</p>
+        {product ? <div role="group" aria-label={`${overview.data.average_rating} out of 5 from ${overview.data.review_count} verified product reviews`}>
+          <PdpRatingValue rating={overview.data.average_rating ?? 0} count={overview.data.review_count} />
+        </div> : <p>{overview.data.average_rating} out of 5 from {overview.data.review_count} verified supplier reviews</p>}
         <PdpRatingBreakdown rows={breakdown} />
         <div className="actions pdp-review-filters">
           <label>Filter reviews

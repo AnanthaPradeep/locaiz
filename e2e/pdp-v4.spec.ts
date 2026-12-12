@@ -60,9 +60,17 @@ test("only the demo headphones show a labelled rating preview and sample reviews
   await page.goto(headphones + "?item=studio-headphones&sku=gift&qty=2");
   const rating = page.getByRole("button", { name: "Demo rating · 4.5 out of 5 · 4 sample reviews" });
   await expect(rating.locator("svg")).toHaveCount(10);
+  await expect(rating.getByText("4.5", { exact: true })).toBeVisible();
+  await expect(rating.getByText("(4)", { exact: true })).toBeVisible();
+  await expect(rating).not.toContainText("out of 5");
+  const score = await rating.locator(".pdp-rating-score").boundingBox();
+  const count = await rating.locator(".pdp-rating-count").boundingBox();
+  expect(score && count && count.y >= score.y + score.height).toBeTruthy();
   await rating.press("Enter");
   const reviews = page.getByRole("region", { name: "Demo ratings & reviews" });
   await expect(reviews.getByRole("heading", { name: "Demo ratings & reviews" })).toBeFocused();
+  const summary = reviews.getByRole("group", { name: "Demo rating · 4.5 out of 5 · 4 sample reviews" });
+  await expect(summary.getByText("(4)", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Variant", { exact: true })).toHaveValue("gift");
   await expect(page.getByLabel("Quantity", { exact: true })).toHaveValue("2");
   await expect(reviews.getByRole("list", { name: "Rating breakdown" }).getByRole("listitem")).toHaveCount(5);
@@ -72,7 +80,7 @@ test("only the demo headphones show a labelled rating preview and sample reviews
   await expect(reviews.getByText("Verified purchase", { exact: true })).toHaveCount(0);
   const filter = reviews.getByLabel("Filter sample reviews");
   await filter.selectOption("4");
-  await expect(reviews.getByText("4 out of 5 · Sample review", { exact: true })).toHaveCount(2);
+  await expect(reviews.getByRole("group", { name: "4 out of 5 · Sample review", exact: true })).toHaveCount(2);
   await filter.selectOption("1");
   await expect(reviews.getByText("No sample reviews for this rating.")).toBeVisible();
   await expect(page.locator('section[aria-labelledby="pdp-demo-reviews"] + *').getByText("Questions & answers", { exact: true })).toBeVisible();
@@ -110,6 +118,8 @@ test("@market published reviews aggregate across suppliers, filter, page and rea
   await page.goto(reviewLink);
   const rating=page.getByRole("button",{name:"3.7 out of 5 · 16 verified product reviews",exact:true});
   await expect(rating).toBeVisible();
+  await expect(rating.getByText("3.7", { exact: true })).toBeVisible();
+  await expect(rating.getByText("(16)", { exact: true })).toBeVisible();
   const reviews=page.getByRole("region",{name:"Verified reviews"});
   await rating.press("Enter");
   await expect(reviews.getByRole("heading",{name:"Verified reviews",exact:true})).toBeFocused();
