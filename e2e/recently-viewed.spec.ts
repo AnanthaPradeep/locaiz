@@ -67,6 +67,24 @@ test("history still works in the current page when browser storage is blocked", 
   await expect(cards(page)).toHaveText(["Studio Wireless Headphones"]);
 });
 
+test("PDP history keeps genuinely viewed recommendations and ignores unavailable links", async ({ page }) => {
+  await page.goto("/#/listing/shop/globe-lamp?item=globe-lamp&sku=removed");
+  await expect(page.getByRole("heading", { name: "Shared variant unavailable" })).toBeVisible();
+  await page.goto("/#/account/recent");
+  await expect(section(page).getByText("No products viewed yet.")).toBeVisible();
+  await view(page, "wireless-earbuds");
+  await view(page, "audio-pads");
+  await view(page, "studio-headphones");
+  await expect(cards(page)).toHaveText(["Studio Headphone Replacement Pads", "True Wireless Earbuds"]);
+  await expect(page.getByRole("region", { name: "Similar Products" }).getByRole("link", { name: "True Wireless Earbuds" })).toBeAttached();
+  await page.goto("/#/account/recent");
+  await expect(cards(page)).toHaveText(["Studio Wireless Headphones", "Studio Headphone Replacement Pads", "True Wireless Earbuds"]);
+  await section(page).getByRole("button", { name: "Clear history" }).click();
+  await expect(section(page).getByText("No products viewed yet.")).toBeVisible();
+  await page.goto("/#/");
+  await expect(section(page)).toHaveCount(0);
+});
+
 test("eight recent cards use the existing carousel on desktop and mobile", async ({ page }, testInfo) => {
   for (const id of ids) await view(page, id);
   await page.goto("/#/");
@@ -129,17 +147,22 @@ test("@market recent history is isolated when accounts switch on one browser", a
   })).toEqual([["stoneware-cups"]]);
   await page.goto("/#/");
   await expect(cards(page)).toHaveText(["Handmade Stoneware Cups"]);
+  await page.goto("/#/listing/shop/market-restock-browser");
+  await expect(page.getByRole("heading", { name: "CI Restock Lamp" })).toBeVisible();
+  await expect(cards(page)).toHaveText(["Handmade Stoneware Cups"]);
+  await page.goto("/#/account/recent");
+  await expect(cards(page)).toHaveText(["CI Restock Lamp", "Handmade Stoneware Cups"]);
   await signOut();
   await signIn("buyer-b");
   await page.goto("/#/listing/shop/globe-lamp");
   await expect.poll(() => page.evaluate(() => {
     const state = JSON.parse(localStorage.getItem("locaiz-demo-v1") ?? "{}").state;
     return Object.values(state?.recentByAccount ?? {});
-  })).toEqual([["stoneware-cups"], ["globe-lamp"]]);
+  })).toEqual([["market-restock-browser", "stoneware-cups"], ["globe-lamp"]]);
   await page.goto("/#/");
   await expect(cards(page)).toHaveText(["Walnut Globe Table Lamp"]);
   await signOut();
   await signIn("buyer-a");
   await page.goto("/#/");
-  await expect(cards(page)).toHaveText(["Handmade Stoneware Cups"]);
+  await expect(cards(page)).toHaveText(["CI Restock Lamp", "Handmade Stoneware Cups"]);
 });

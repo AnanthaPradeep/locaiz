@@ -9,7 +9,7 @@ export const compatibility = [
   { productId:"studio-headphones", compatibleProductId:"audio-pads", reason:"Replacement pads for this model" },
 ] as const;
 
-export function recommendProducts(item:Listing,catalog:readonly Listing[],selectedPrice:number,recent:readonly Listing[]) {
+export function recommendProducts(item:Listing,catalog:readonly Listing[],selectedPrice:number) {
   const used=new Set([item.id]);
   const worksWith=compatibility.filter((connection)=>connection.productId===item.id).flatMap((connection)=>{
     const target=catalog.find((product)=>product.id===connection.compatibleProductId);
@@ -35,10 +35,5 @@ export function recommendProducts(item:Listing,catalog:readonly Listing[],select
     used.add(product.id);
     return true;
   });
-  const viewed=recent.filter((product)=>{
-    if (used.has(product.id)) return false;
-    used.add(product.id);
-    return true;
-  });
-  return {worksWith,similar,viewed};
+  return {worksWith,similar};
 }

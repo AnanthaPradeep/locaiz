@@ -21,6 +21,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { asset, findListings, listings, money, products } from "./catalog";
 import { ListingCard } from "./listing-card";
+import { RecentlyViewed } from "./recently-viewed";
 import { Missing, Page } from "./page";
 import { useDemo, type Activity } from "./store";
 import {
@@ -530,10 +531,13 @@ export default function Workspace({
         </div>
       );
       break;
-    case "wishlist":
-    case "recent": {
-      title = panel === "recent" ? "Recently viewed" : "Wishlist";
-      const ids = panel === "recent" ? demo.recent : demo.liked;
+    case "recent":
+      title = "Recently viewed";
+      content = <RecentlyViewed layout="account" />;
+      break;
+    case "wishlist": {
+      title = "Wishlist";
+      const ids = demo.liked;
       content = ids.length ? (
         <div className="product-grid">
           {ids

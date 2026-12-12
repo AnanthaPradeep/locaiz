@@ -7,6 +7,7 @@ import { BoxDetails, BoxSummary, boxSectionId, usePublishedPackage } from "./pdp
 import { PdpDescription, PdpDetailNav, PdpFacts, PdpGalleryControls, PdpSection } from "./pdp-content";
 import { AvailableVariantLinks, ProductShare, SharedVariantUnavailable } from "./product-share-control";
 import { requestedProductVariant } from "./product-share";
+import { RecentlyViewed, useRecordRecentProduct } from "./recently-viewed";
 import { VariantRestock } from "./restock-alerts";
 import { VariantComparison } from "./variant-comparison-dialog";
 import { OfferComparison } from "./offer-comparison-dialog";
@@ -234,6 +235,7 @@ export function PublishedProduct({ id }: { id: string }) {
   const requestedVariant=product.data?.sourcing_variants.find(entry=>entry.id===requestedSku);
   const requestedComparison=params.get("compareOffers")==="1";
   const missingVariant=requestedSku!==null && !requestedVariant;
+  useRecordRecentProduct(product.isSuccess && product.isFetchedAfterMount && published && !missingVariant ? id : undefined);
   const variant=requestedVariant ?? (missingVariant ? undefined : product.data?.sourcing_variants[0]);
   const offers = useQuery({
     queryKey: ["market", "public-product-offers", id, variant?.id],
@@ -417,6 +419,7 @@ export function PublishedProduct({ id }: { id: string }) {
         ))}</div>
       </section>
       {item.owner_business_id && <PublicReviews business={item.owner_business_id} product={item.id} />}
+      <RecentlyViewed layout="pdp" exclude={id} />
       {variant && <ProductQuestions product={id} variant={variant.id}
         variantName={variant.name} category={item.sourcing_categories?.name ?? ""} quantity={initialQuantity}
         initialTarget={params.get("qaTarget") ?? exactOffer?.id} initialTopic={params.get("qaTopic")} recipients={[
