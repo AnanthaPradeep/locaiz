@@ -152,6 +152,8 @@ test("@market seller draft, stock, approval, public catalogue and admin isolatio
 });
 
 test("@market email verification and password recovery through disposable mail", async ({
+  baseURL,
+  browser,
   page,
   request,
 }) => {
@@ -208,12 +210,16 @@ test("@market email verification and password recovery through disposable mail",
   await page.goto(await mailLink("reset"));
   await page.getByLabel("New password").fill(password! + "new");
   await page.getByRole("button", { name: "Update password" }).click();
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password! + "new");
-  await page
-    .locator("main form")
-    .getByRole("button", { name: "Sign in", exact: true })
-    .click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect.poll(() => new URL(page.url()).searchParams.get("flow")).toBeNull();
+
+  const signIn = await browser.newPage({ baseURL });
+  try {
+    await signIn.goto("/#/account/sign-in");
+    await signIn.getByLabel("Email").fill(email);
+    await signIn.getByLabel("Password", { exact: true }).fill(password! + "new");
+    await signIn.locator("main form").getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(signIn.getByRole("button", { name: "Sign out" })).toBeVisible();
+  } finally {
+    await signIn.close();
+  }
 });
