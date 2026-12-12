@@ -15,24 +15,25 @@ test("Home collections keep a single row and page to the last filled view", asyn
   await expect(next.locator("svg")).toBeVisible();
   await expect(previous).toHaveAttribute("aria-disabled", "true");
   await expect(track.locator(":scope > li")).toHaveCount(4);
-  await expect(collection.getByRole("status").filter({ hasText: "1–3 of 4" })).toBeVisible();
+  await expect(collection.locator(".home-collection-controls")).toHaveText("");
+  await expect(scrollbar).toHaveAttribute("aria-valuetext", "1–3 of 4");
   await collection.screenshot({ path: testInfo.outputPath("trending-tablet-initial.png") });
   await next.press("Enter");
   await expect(next).toBeFocused();
   await expect(next).toHaveAttribute("aria-disabled", "true");
   await expect(scrollbar).toHaveValue("1");
-  await expect(collection.getByRole("status").filter({ hasText: "2–4 of 4" })).toBeVisible();
+  await expect(scrollbar).toHaveAttribute("aria-valuetext", "2–4 of 4");
   await expect(visible.getByRole("link", { name: "Handmade Stoneware Cups" })).toBeVisible();
   expect(await track.locator(":scope > li").evaluateAll((tiles) =>
     new Set(tiles.map((tile) => tile.getBoundingClientRect().top)).size)).toBe(1);
   await collection.screenshot({ path: testInfo.outputPath("trending-tablet-final.png") });
   await page.setViewportSize({ width: 768, height: 900 });
-  await expect(collection.getByRole("status").filter({ hasText: "2–4 of 4" })).toBeVisible();
+  await expect(scrollbar).toHaveAttribute("aria-valuetext", "2–4 of 4");
   await previous.click();
   await expect(previous).toHaveAttribute("aria-disabled", "true");
   const scrollbarBounds = (await scrollbar.boundingBox())!;
   await scrollbar.click({ position: { x: scrollbarBounds.width - 6, y: scrollbarBounds.height / 2 } });
-  await expect(collection.getByRole("status").filter({ hasText: "2–4 of 4" })).toBeVisible();
+  await expect(scrollbar).toHaveAttribute("aria-valuetext", "2–4 of 4");
   await scrollbar.press("Home");
   await expect(previous).toHaveAttribute("aria-disabled", "true");
 
@@ -46,10 +47,10 @@ test("Home collections keep a single row and page to the last filled view", asyn
 
   const tamil = page.getByRole("list", { name: "Tamil Nadu crafts" }).locator("..");
   const kerala = page.getByRole("list", { name: "Kerala crafts" }).locator("..");
-  await expect(kerala.getByRole("status")).toHaveText("1–4 of 8");
+  await expect(kerala.getByRole("slider")).toHaveAttribute("aria-valuetext", "1–4 of 8");
   await tamil.getByRole("button", { name: "Next Tamil Nadu crafts" }).click();
-  await expect(tamil.getByRole("status")).toHaveText("5–8 of 8");
-  await expect(kerala.getByRole("status")).toHaveText("1–4 of 8");
+  await expect(tamil.getByRole("slider")).toHaveAttribute("aria-valuetext", "5–8 of 8");
+  await expect(kerala.getByRole("slider")).toHaveAttribute("aria-valuetext", "1–4 of 8");
   await expect(page.getByRole("button", { name: "Next featured manufacturers" })).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 900 });
   await expect(page.getByRole("button", { name: "Next featured manufacturers" })).toBeVisible();
@@ -70,7 +71,7 @@ test("a native horizontal touch gesture changes the visible range", async ({ bro
       await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + width - 30 - 225 * fraction, y: touchY }] });
     }
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await expect(track.locator("..").getByRole("status").filter({ hasText: /[23]–[34] of 4/ })).toBeVisible();
+    await expect(track.locator("..").getByRole("slider")).toHaveAttribute("aria-valuetext", /[23]–[34] of 4/);
     await expect(page).toHaveURL(/#\/$/);
   } finally {
     await context.close();
