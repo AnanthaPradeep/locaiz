@@ -1,6 +1,5 @@
 import { useLocale } from "./i18n";
 import { marketClient } from "./market-foundation";
-import { useMarketSession } from "./market-account";
 import { ConnectedResults, PublishedProduct } from "./market-public";
 import { DemoRestockControls } from "./demo-restock";
 import { FindBuyingOptions, PdpBuyingOptions, pickupUrl } from "./find-it";
@@ -9,7 +8,7 @@ import { OfferComparison } from "./offer-comparison-dialog";
 import { buyingQuantity } from "./offer-comparison";
 import { destinationFromParams,destinationLabel } from "./landed-cost";
 import { shopCategories } from "./demo-retail";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useMatch, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -44,7 +43,7 @@ import { ProductQuestions } from "./product-qa";
 import { BoxDetails,BoxSummary,boxSectionId } from "./pdp-box-contents";
 import { demoPackage } from "./demo-box-contents";
 import { recommendProducts } from "./pdp-recommendations";
-import { recentProducts } from "./recent-history";
+import { RecentlyViewed, useRecordRecentProduct } from "./recently-viewed";
 import { HomeCollection } from "./home-collection";
 import { suppliers, placeName, formatMinor } from "./sourcing/catalog";
 
@@ -482,9 +481,6 @@ export default function Marketplace() {
 
 function ListingDetail({ item }: { item: Listing }) {
   const demo = useDemo();
-  const session = useMarketSession();
-  const viewer = session?.user.id;
-  const viewerReady = !marketClient || session !== undefined;
   const [params, setParams] = useSearchParams();
   const intent = parseIntent(params);
   const initialQuantity = intent.item === item.id ? intent.quantity ?? 1 : 1;
@@ -512,8 +508,7 @@ function ListingDetail({ item }: { item: Listing }) {
   const validQuantity = Number.isInteger(quantity) && quantity >= 1 && quantity <= remainingCartQuantity;
   const { product: sourcingProduct, offers: supplierOffers } = productSourcing(item.id, variant.id);
   const togetherId = togetherListing(item.id, variant.id);
-  const recent = viewerReady ? recentProducts((viewer ? demo.recentByAccount[viewer] : demo.recent) ?? [],demo.includeAlertSample) : [];
-  const recommendations = shop ? recommendProducts(item,products,price,recent) : undefined;
+  const recommendations = shop ? recommendProducts(item,products,price) : undefined;
   function selectVariant(id: string) {
     const next = new URLSearchParams(params);
     next.set("item", item.id);
@@ -532,9 +527,7 @@ function ListingDetail({ item }: { item: Listing }) {
   const membership = demo.groups[item.id] ?? 0;
   const groupUnits = groupSeed + membership;
   const expired = Date.now() >= demo.groupDeadline;
-  useEffect(() => {
-    if (item.section === "shop" && viewerReady) demo.visit(item.id, viewer);
-  }, [item.id, item.section, demo.visit, viewer, viewerReady]);
+  useRecordRecentProduct(shop && (requested === null || selectedVariant) ? item.id : undefined);
   if (requested !== null && !selectedVariant) {
     return <Page title={item.name} label={item.category}>
       <SharedVariantUnavailable product={item.id} variants={variants.map(({id,label})=>({id,name:label}))} />
@@ -1015,13 +1008,13 @@ function ListingDetail({ item }: { item: Listing }) {
       {recommendations && [
         {id:"pdp-compatible",label:"Works With This Product",items:recommendations.worksWith},
         {id:"pdp-similar",label:"Similar Products",items:recommendations.similar},
-        {id:"pdp-recent",label:"Recently Viewed",items:recommendations.viewed.map((item)=>({item,reason:null}))},
       ].map(({id,label,items})=>items.length>0 && <section className="home-section pdp-shelf" aria-labelledby={id} key={id}>
         <h2 id={id} tabIndex={-1}>{label}</h2>
         <HomeCollection label={label} layout="products" items={items.map(({item:product,reason})=>({
           id:product.id,content:<ListingCard item={product} recommendation={reason ?? undefined} />,
         }))} />
       </section>)}
+      {shop && <RecentlyViewed layout="pdp" exclude={item.id} />}
       {shop && variant && <ProductQuestions product={item.id} variant={variant.id}
         variantName={variant.label} category={item.category} demo />}
     </Page>

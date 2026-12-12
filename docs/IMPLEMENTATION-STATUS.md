@@ -18,7 +18,7 @@ Shop product pages use [PDP V2](PDP-V2.md) for responsive details, variant stock
 
 ## Recently viewed products
 
-Home presents up to eight locally viewed Shop products and a Clear history action. See [Recently viewed products](RECENTLY-VIEWED-PRODUCTS.md).
+Home, PDP and Account show the active browser profile's actual Shop visits from the demo and published catalogues, newest first. See [Recently viewed products](RECENTLY-VIEWED-PRODUCTS.md).
 
 ## Orders that need attention
 
