@@ -1,4 +1,8 @@
-﻿import { useQuery } from "@tanstack/react-query";
+﻿import { useState } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { Star } from "lucide-react";
+import { jumpToPdpSection } from "./pdp-content";
+import { reviewBreakdown, splitReviewPage, stars, type PublicReview, type ReviewCursor, type ReviewSummary } from "./pdp-review-summary";
 import { useMarketMutation, useMarketSession } from "./market-account";
 import { formText, marketClient } from "./market-foundation";
 
@@ -111,71 +115,104 @@ export function ReviewPurchase({
   );
 }
 
-export function PublicReviews({
-  business,
-  product = null,
-}: {
-  business: string;
-  product?: string | null;
+const pdpReviewsId = "pdp-verified-reviews";
+const reviewDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
+
+function useReviewOverview(business: string | null, product: string | null) {
+  return useQuery({
+    queryKey: ["market", "review-overview", business, product],
+    queryFn: async () => {
+      const { data, error } = await marketClient!.rpc("market_review_overview", {
+        subject_business: business, subject_product: product,
+      }).single().overrideTypes<ReviewSummary,{merge:false}>();
+      if (error) throw error;
+      if (!data) throw new Error("Review overview is unavailable");
+      return data;
+    },
+  });
+}
+
+export function PdpReviewRating({ product }: { product: string }) {
+  const review = useReviewOverview(null, product);
+  if (review.isPending) return <p role="status">Loading verified reviews</p>;
+  if (review.isError) return <div className="actions">
+    <span role="status">Reviews could not be loaded</span>
+    <button type="button" className="outline" onClick={() => void review.refetch()}>Retry reviews</button>
+  </div>;
+  const summary = review.data;
+  if (!summary.review_count) return <p className="pdp-maker">No verified product reviews yet</p>;
+  return <button className="pdp-review-jump" type="button"
+    onClick={event => jumpToPdpSection(event.currentTarget, pdpReviewsId)}>
+    <Star size={16} aria-hidden="true" />
+    <span>{summary.average_rating} out of 5 · {summary.review_count} verified product {summary.review_count===1 ? "review" : "reviews"}</span>
+  </button>;
+}
+
+export function PublicReviews({ business = null, product = null }: {
+  business?: string | null; product?: string | null;
 }) {
   const session = useMarketSession();
   const mutation = useMarketMutation();
-  const reviews = useQuery({
-    queryKey: ["market", "public-reviews", business, product],
-    queryFn: async () => {
-      let list = marketClient!
-        .from("market_reviews")
-        .select(fields)
-        .eq("business_id", business)
-        .eq("state", "published");
-      list = product
-        ? list.eq("product_id", product)
-        : list.is("product_id", null);
-      const [entries, summary] = await Promise.all([
-        list.order("created_at", { ascending: false }).limit(10),
-        marketClient!
-          .rpc("market_review_summary", {
-            subject_business: business,
-            subject_product: product,
-          })
-          .single(),
-      ]);
-      if (entries.error) throw entries.error;
-      if (summary.error) throw summary.error;
-      return {
-        entries: entries.data as Review[],
-        summary: summary.data as {
-          review_count: number;
-          average_rating: number | null;
-        },
-      };
+  const [star,setStar] = useState<number | null>(null);
+  const overview = useReviewOverview(business, product);
+  const summary = overview.data;
+  const breakdown = summary ? reviewBreakdown(summary) : [];
+  const matches = star===null ? summary?.review_count : breakdown.find(row=>row.rating===star)?.count;
+  const reviews = useInfiniteQuery({
+    queryKey: ["market", "public-review-pages", business, product, star],
+    enabled: !!matches && overview.isSuccess,
+    initialPageParam: null as ReviewCursor | null,
+    queryFn: async ({pageParam}) => {
+      const {data,error} = await marketClient!.rpc("market_review_page", {
+        subject_business: business, subject_product: product, star,
+        cursor_at: pageParam?.created_at ?? null, cursor_id: pageParam?.id ?? null,
+      });
+      if (error) throw error;
+      if (!Array.isArray(data)) throw new Error("Review page is unavailable");
+      return splitReviewPage(data as PublicReview[]);
     },
+    getNextPageParam: last => last.next,
   });
+  const entries = [...new Map(reviews.data?.pages.flatMap(page=>page.items.map(row=>[row.id,row] as const))).values()];
   return (
     <section className="record market-stack" aria-label="Verified reviews">
-      <h2>Verified reviews</h2>
-      {reviews.isPending && <p role="status">Loading reviews</p>}
-      {reviews.isError && (
-        <p role="alert">
-          Unable to load reviews.{" "}
-          <button className="outline" onClick={() => void reviews.refetch()}>
-            Retry reviews
-          </button>
-        </p>
-      )}
-      {reviews.isSuccess &&
-        (reviews.data.summary.review_count > 0 ? (
-          <p>
-            {reviews.data.summary.average_rating} out of 5 from{" "}
-            {reviews.data.summary.review_count} verified purchases
-          </p>
-        ) : (
-          <p>No published verified reviews yet.</p>
-        ))}
-      {reviews.data?.entries.map((review) => (
+      <h2 id={product ? pdpReviewsId : undefined} className="pdp-reviews-heading" tabIndex={product ? -1 : undefined}>Verified reviews</h2>
+      {overview.isPending && <p role="status">Loading reviews</p>}
+      {overview.isError && <p role="alert">Unable to load reviews.{" "}
+        <button className="outline" onClick={() => void overview.refetch()}>Retry reviews</button>
+      </p>}
+      {overview.isSuccess && (overview.data.review_count > 0 ? <>
+        <p>{overview.data.average_rating} out of 5 from {overview.data.review_count} verified {product ? "product" : "supplier"} reviews</p>
+        <ul className="pdp-review-breakdown" aria-label="Rating breakdown">
+          {breakdown.map(({rating,count,percent}) => <li key={rating}>
+            <span>{rating} {rating===1 ? "star" : "stars"}</span>
+            <span className="pdp-rating-bar" aria-hidden="true"><span style={{width: percent+"%"}} /></span>
+            <span>{count} ({percent}%)</span>
+          </li>)}
+        </ul>
+        <div className="actions pdp-review-filters">
+          <label>Filter reviews
+            <select value={star ?? ""} onChange={event => setStar(event.target.value ? Number(event.target.value) : null)}>
+              <option value="">All reviews</option>
+              {stars.map(rating => <option key={rating} value={rating}>{rating} {rating===1 ? "star" : "stars"}</option>)}
+            </select>
+          </label>
+          <span>Most recent</span>
+        </div>
+        <p role="status">{!matches ? `No verified ${star}-star reviews yet` :
+          reviews.isLoading ? "Loading matching reviews" : `Showing ${entries.length} of ${matches} matching reviews`}</p>
+        {matches===0 && <button type="button" className="outline" onClick={() => setStar(null)}>Clear rating filter</button>}
+      </> : <p>No published verified reviews yet.</p>)}
+      {reviews.isError && <p role="alert">Unable to load matching reviews.{" "}
+        <button type="button" className="outline" onClick={() => void (reviews.isFetchNextPageError
+          ? reviews.fetchNextPage() : reviews.refetch())}>Retry matching reviews</button>
+      </p>}
+      {!!matches && overview.isSuccess && entries.map((review) => (
         <article className="record" key={review.id}>
           <h3>{review.rating} out of 5</h3>
           <p className="muted">Verified purchase</p>
+          <p><time dateTime={review.created_at}>{reviewDate.format(new Date(review.created_at))}</time></p>
+          {review.purchased_variant && <p>Purchased variant · {review.purchased_variant}</p>}
           <p className="journey-message">{review.body}</p>
           {session && (
             <details>
@@ -211,6 +248,11 @@ export function PublicReviews({
           )}
         </article>
       ))}
+      {!!matches && (reviews.hasNextPage || (reviews.data?.pages.length ?? 0)>1) &&
+        <button type="button" className="outline" aria-disabled={!reviews.hasNextPage || reviews.isFetching}
+          onClick={() => { if (reviews.hasNextPage && !reviews.isFetching) void reviews.fetchNextPage(); }}>
+          {reviews.isFetchingNextPage ? "Loading more reviews" : reviews.hasNextPage ? "View more reviews" : "All matching reviews shown"}
+        </button>}
       {mutation.feedback}
     </section>
   );

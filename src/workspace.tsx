@@ -437,30 +437,8 @@ export default function Workspace({
   const availableListings = demo.includeAlertSample
     ? findListings("", undefined, undefined, undefined, true)
     : listings;
-  const lines = Object.entries(demo.cart).flatMap(([key, quantity]) => {
-    const product = availableListings.find(
-      (item) => item.id === key.split(":")[0] && item.section === "shop",
-    );
-    const variant = product && retailVariants(product).find((entry) => entry.cartKey === key);
-    return product && variant && quantity > 0
-      ? [
-          {
-            key,
-            product,
-            quantity,
-            variant: variant.label,
-            price: variant.price,
-            stock: variant.stock,
-            photo: variant.photos[0],
-            sku: variant.sku,
-          },
-        ]
-      : [];
-  });
-  const total = lines.reduce(
-    (sum, { price, quantity }) => sum + price * quantity,
-    0,
-  );
+  const lines = demoCartLines(demo.cart, availableListings);
+  const total = demoCartSubtotal(lines);
   let content: ReactNode;
   let title = panel[0]?.toUpperCase() + panel.slice(1);
   switch (panel) {
@@ -1202,4 +1180,4 @@ export function Business({ panel, publicEntry = false }: { panel: string; public
     </Page>
   );
 }
-import { retailVariants } from "./product-commerce";
+import { demoCartLines, demoCartSubtotal } from "./product-commerce";

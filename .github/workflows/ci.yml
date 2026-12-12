@@ -30,6 +30,7 @@ jobs:
           name: pdp-v3-responsive
           path: |
             test-results/**/pdp-v3-*.png
+            test-results/**/pdp-v4-cart-*.png
             test-results/**/variant-comparison-*.png
             test-results/**/offer-comparison-*.png
             test-results/**/product-qa-demo-*.png
@@ -93,6 +94,7 @@ jobs:
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/order-change-requests-rls.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/batch-delivery-rls.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/market-review-rls.sql
+          docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/seed-pdp-v4-reviews.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/market-storefront-rls.sql
           docker exec -i supabase_db_locaiz psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/seller-insights-rls.sql
           export VITE_MARKETPLACE_FOUNDATION=1
@@ -109,6 +111,7 @@ jobs:
             test-results/**/landed-cost-*.png
             test-results/**/product-qa-connected-*.png
             test-results/**/box-contents-connected-*.png
+            test-results/**/pdp-v4-reviews-*.png
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v6
         if: failure()
@@ -117,6 +120,7 @@ jobs:
           path: |
             test-results/product-qa-*/error-context.md
             test-results/product-box-contents-*/error-context.md
+            test-results/pdp-v4-*/error-context.md
           if-no-files-found: ignore
       - if: always()
         run: supabase stop

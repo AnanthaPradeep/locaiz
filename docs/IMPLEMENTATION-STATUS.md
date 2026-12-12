@@ -1,5 +1,7 @@
 # Implementation status
 
+[PDP V4](PDP-V4.md) adds connected verified-review summaries with rating filters and a variant-aware demo cart confirmation. The connected review migration and fixtures run in disposable Supabase CI.
+
 [Share This Variant](SHARE-THIS-VARIANT.md) opens the exact public SKU in demo and connected PDPs. The link uses the current product and variant only. Price, stock and recovery actions are resolved when it opens.
 
 ## Seller fulfilment calendar

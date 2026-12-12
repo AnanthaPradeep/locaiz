@@ -21,6 +21,8 @@ test("search, wishlist, variant cart, checkout and persisted order", async ({
   await page.getByLabel("Variant").selectOption("Gift packaging");
   await page.getByRole("button", { name: "Add to cart", exact: true }).click();
   await page.getByRole("link", { name: "View cart" }).click();
+  await expect(page).toHaveURL(/#\/account\/cart$/);
+  await expect(page.getByRole("heading", { name: "Your cart", exact: true })).toBeVisible();
   await expect(page.getByText(/Gift packaging ·/)).toBeVisible();
   await page.getByRole("link", { name: "Continue to demo checkout" }).click();
   await page.getByRole("button", { name: "Place demo order" }).click();

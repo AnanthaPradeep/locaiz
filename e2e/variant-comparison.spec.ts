@@ -21,7 +21,7 @@ test("lamp variants compare on desktop and select without purchasing",async({pag
   await expect(variant).toHaveValue("standard");
   await expect(variant).toBeFocused();
   await expect(page.getByRole("button",{name:"Add to cart",exact:true}).first()).toBeEnabled();
-  await expect(page.getByText("Added to your sample cart.")).toHaveCount(0);
+  await expect(page.getByRole("region",{name:"Added to cart",exact:true})).toHaveCount(0);
 });
 
 test("comparison fits 390px, then restores the exact sold-out variant",async({page},info)=>{
