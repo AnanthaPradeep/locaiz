@@ -1,5 +1,7 @@
 # PDP V3
 
+[Share This Variant](SHARE-THIS-VARIANT.md) lets buyers copy or share the selected SKU from the purchase area.
+
 The Shop and published product pages share gallery controls, detail navigation, fact layouts, and the existing responsive split. The product header shows seller or brand where supplied and highlights the selected offer price when a single relevant offer has a known price. Connected listings use existing supplier enquiries.
 
 Description, specifications, passport, and delivery appear when the listing supplies the relevant data. The full description is visible immediately. Delivery terms can expand in place. In desktop windows at least 900 px wide and 400 px tall, the gallery stays in view while the purchase controls and full details move with the page. The photo scales to leave room for its controls. Narrow tablets and phones stack the gallery and details in the same page flow. On small phones the primary purchase action fills the available width.

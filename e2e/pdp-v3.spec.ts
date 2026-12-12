@@ -42,6 +42,7 @@ for (const theme of ["light","dark"] as const) {
       await expect(cart).toBeEnabled();
       await expectUnclipped(cart);
       await expectUnclipped(main.getByRole("button",{name:"Remove from wishlist",exact:true}));
+      await expectUnclipped(main.getByRole("button",{name:/^(Share|Copy link)$/}));
       if(width<=390) expect(await cart.evaluate(node=>Math.abs(node.getBoundingClientRect().width-node.parentElement!.getBoundingClientRect().width)<2)).toBe(true);
       await cart.scrollIntoViewIfNeeded();
       await page.locator("#startup-loader").waitFor({state:"hidden"});

@@ -5,6 +5,8 @@ import { jumpToPdpSection,PdpSectionJump } from "./pdp-content";
 import { ProductQuestions } from "./product-qa";
 import { BoxDetails, BoxSummary, boxSectionId, usePublishedPackage } from "./pdp-box-contents";
 import { PdpDescription, PdpDetailNav, PdpFacts, PdpGalleryControls, PdpSection } from "./pdp-content";
+import { AvailableVariantLinks, ProductShare, SharedVariantUnavailable } from "./product-share-control";
+import { requestedProductVariant } from "./product-share";
 import { VariantRestock } from "./restock-alerts";
 import { VariantComparison } from "./variant-comparison-dialog";
 import { OfferComparison } from "./offer-comparison-dialog";
@@ -221,14 +223,17 @@ export function PublishedProduct({ id }: { id: string }) {
       return data;
     },
     enabled: !!marketClient,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
   });
   const published = Boolean(product.data);
   useEffect(() => {
     if (viewer && published) void marketClient?.rpc("record_product_view", {product:id}).then(() => undefined);
   }, [viewer,published,id]);
-  const requestedVariant=product.data?.sourcing_variants.find(entry=>entry.id===params.get("sku"));
+  const requestedSku=requestedProductVariant(params,id);
+  const requestedVariant=product.data?.sourcing_variants.find(entry=>entry.id===requestedSku);
   const requestedComparison=params.get("compareOffers")==="1";
-  const missingVariant=requestedComparison && params.has("sku") && !requestedVariant;
+  const missingVariant=requestedSku!==null && !requestedVariant;
   const variant=requestedVariant ?? (missingVariant ? undefined : product.data?.sourcing_variants[0]);
   const offers = useQuery({
     queryKey: ["market", "public-product-offers", id, variant?.id],
@@ -272,6 +277,11 @@ export function PublishedProduct({ id }: { id: string }) {
         <Link to="/shop">Back to Shop</Link>
       </Page>
     );
+  if (missingVariant)
+    return <Page title={item.name}>
+      <SharedVariantUnavailable product={id} variants={item.sourcing_variants} />
+      <Link className="text-link" to="/shop">Back to Shop</Link>
+    </Page>;
   function selectVariant(idToSelect:string) {
     const next=new URLSearchParams(params);
     next.set("item",id);
@@ -281,9 +291,9 @@ export function PublishedProduct({ id }: { id: string }) {
     next.delete("boxOffer");
     next.delete("qaTarget");
     next.delete("qaTopic");
-    setParams(next,{replace:true});
+    setParams(next);
   }
-  const selectedOffers = offers.data?.items ?? [];
+  const selectedOffers = offers.isError ? [] : offers.data?.items ?? [];
   const maker = selectedOffers[0]?.sourcing_businesses.name;
   const intent=parseIntent(params);
   const initialQuantity=buyingQuantity(params.get("qty")) ?? 1;
@@ -299,7 +309,9 @@ export function PublishedProduct({ id }: { id: string }) {
         <span className="eyebrow">{item.sourcing_categories?.name}</span>
         <h1>{item.name}</h1>
         {maker && <p className="pdp-maker">{maker}</p>}
-        <p className="pdp-offer-summary">{prices.length===1 && selectedOffers.length===1
+        <p className="pdp-offer-summary">{offers.isError ? "Published prices could not be confirmed." :
+          variant && offers.isPending ? "Checking published prices." :
+          prices.length===1 && selectedOffers.length===1
           ? formatMinor(prices[0].unit_price_minor!,prices[0].currency) + " per unit"
           : prices.length ? "See offer prices" : "Quote required"}</p>
         {variant ? <>
@@ -309,7 +321,9 @@ export function PublishedProduct({ id }: { id: string }) {
             </select>
           </label>
           <VariantRestock key={JSON.stringify([id,variant.id])} product={id} variant={variant.id} label={variant.name}
-            fromNotification={params.get("restocked")==="1"} />
+            fromNotification={params.get("restocked")==="1"}
+            soldOutAlternatives={<AvailableVariantLinks product={id}
+              variants={item.sourcing_variants.filter(entry=>entry.id!==variant.id)} />} />
           <VariantComparison product={id} name={item.name} selected={variant.id} choose={selectVariant} supplier={item.owner_business_id}
             variants={item.sourcing_variants.map(entry=>({id:entry.id,name:entry.name,attributes:entry.specifications}))} />
           <PdpSectionJump id="pdp-questions" label="Questions about this variant?" />
@@ -319,6 +333,8 @@ export function PublishedProduct({ id }: { id: string }) {
           <Link className="button" to={"/account/journey?" + new URLSearchParams({supplier:item.owner_business_id,product:item.id,...(variant ? {variant:variant.id} : {})})}>Start product enquiry</Link>
           <Link className="outline" to={"/supplier/" + item.owner_business_id}>Supplier Trust Passport</Link>
         </div>}
+        {variant && <ProductShare key={JSON.stringify([id,variant.id])} product={id} variant={variant.id}
+          productName={item.name} variantName={variant.name} />}
         </div>}
         details={<>
         <PdpDetailNav sections={[
@@ -369,7 +385,6 @@ export function PublishedProduct({ id }: { id: string }) {
         {offers.isError && <button type="button" className="outline" onClick={()=>void offers.refetch()}>Retry offers</button>}
         {variant && offers.isPending && <p role="status">Checking published offers</p>}
         {(!variant || offers.isSuccess) && !selectedOffers.length && <p>No published offers are available for this variant.</p>}
-        {missingVariant && <Link to={"/listing/shop/"+encodeURIComponent(id)}>View available variants</Link>}
         {(packageOffers.length>0 || chosenOffer) && <label>Offer for package contents
           <select value={exactOffer?.id ?? ""} onChange={event=>selectBoxOffer(event.target.value)}>
             <option value="">Standard SKU contents</option>

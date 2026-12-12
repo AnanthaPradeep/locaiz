@@ -25,7 +25,7 @@ test("Demo restock simulation persists separately and opens the exact variant on
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test("@market exact-variant restock is durable, concurrent-safe, and account isolated", async ({page},info)=>{
+test("@market exact-variant restock is durable, concurrent-safe, and account isolated", async ({page,browser},info)=>{
   test.skip(!connected || !password, "Disposable Supabase required");
   test.setTimeout(90000);
   async function actor(label:string) {
@@ -43,7 +43,42 @@ test("@market exact-variant restock is durable, concurrent-safe, and account iso
     if(error) throw error;
   }
   const rows = () => buyer.from("market_restock_subscriptions").select("id,status,variant_id").eq("product_id",product);
-  await page.goto(lamp);
+  // Use the real supplier inventory action, then open the copied link in a fresh signed-out context.
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator,"clipboard",{configurable:true,value:{
+      writeText:async (url:string)=>{document.documentElement.dataset.copiedVariant=url;},
+    }});
+  });
+  await inventory("GIFT",5);
+  await page.goto(lamp+"&qty=4&customNotes=private&postalCode=600001");
+  await expect(page.getByText("Gift packaging is available.",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Copy link",exact:true}).click();
+  const url=await page.locator("html").getAttribute("data-copied-variant");
+  expect(url).toBe(new URL(lamp,page.url()).href);
+  await inventory("GIFT",0);
+  const receiver=await browser.newContext();
+  try {
+    const received=await receiver.newPage();
+    await received.goto(url!);
+    await expect(received.getByLabel("Variant",{exact:true})).toHaveValue("GIFT");
+    await expect(received.getByText("Gift packaging is out of stock.",{exact:true})).toBeVisible();
+    await expect(received.getByRole("link",{name:"Sign in to save alert"})).toBeVisible();
+    await expect(received.getByRole("button",{name:"Add to cart",exact:true})).toHaveCount(0);
+    await expect(received.getByRole("link",{name:"Standard",exact:true})).toBeVisible();
+    await received.getByLabel("Variant",{exact:true}).selectOption("UNKNOWN");
+    await expect(received.getByText("Stock availability is not confirmed. Ask the supplier.")).toBeVisible();
+    await received.goto(url!.replace("sku=GIFT","sku=REMOVED"));
+    const missing=received.getByRole("region",{name:"Shared variant unavailable"});
+    await expect(missing).toBeVisible();
+    await expect(received.getByRole("link",{name:"Start product enquiry"})).toHaveCount(0);
+    await missing.getByRole("link",{name:"Gift packaging",exact:true}).click();
+    await expect(received.getByLabel("Variant",{exact:true})).toHaveValue("GIFT");
+  } finally {
+    await receiver.close();
+  }
+  await page.goto(url!);
+  await page.reload();
+  await expect(page.getByText("Gift packaging is out of stock.",{exact:true})).toBeVisible();
   await page.getByRole("link",{name:"Sign in to save alert"}).click();
   await page.getByLabel("Email").fill("buyer-a@stock.example.com");
   await page.getByLabel("Password").fill(password!);

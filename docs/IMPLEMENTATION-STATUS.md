@@ -1,5 +1,7 @@
 # Implementation status
 
+[Share This Variant](SHARE-THIS-VARIANT.md) opens the exact public SKU in demo and connected PDPs. The link uses the current product and variant only. Price, stock and recovery actions are resolved when it opens.
+
 ## Seller fulfilment calendar
 
 Seller Studio includes a read-only agenda for production estimates, dispatch proposals and approvals, pickup windows and replacements. See [Seller fulfilment calendar](SELLER-FULFILMENT-CALENDAR.md).
