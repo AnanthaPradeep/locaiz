@@ -868,6 +868,11 @@ label > select {
   cursor: pointer;
 }
 .pdp-review-jump svg { flex: none; }
+.pdp-demo-review-stars { display: inline-flex; flex: none; gap: 2px; }
+.pdp-demo-review-stars > span { position: relative; display: inline-flex; }
+.pdp-demo-review-stars svg + svg { position: absolute; inset: 0; }
+.pdp-demo-rating-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.pdp-review-jump:has(.pdp-demo-review-stars) { flex-wrap: wrap; text-align: start; }
 .pdp-reviews-heading { scroll-margin-block-start: 16px; }
 .pdp-review-breakdown {
   display: grid;
