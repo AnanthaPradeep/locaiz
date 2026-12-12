@@ -31,6 +31,7 @@ jobs:
           path: |
             test-results/**/pdp-v3-*.png
             test-results/**/pdp-v4-cart-*.png
+            test-results/**/plp-v2-*.png
             test-results/**/variant-comparison-*.png
             test-results/**/offer-comparison-*.png
             test-results/**/product-qa-demo-*.png
@@ -121,6 +122,7 @@ jobs:
             test-results/product-qa-*/error-context.md
             test-results/product-box-contents-*/error-context.md
             test-results/pdp-v4-*/error-context.md
+            test-results/plp-v2-*/error-context.md
           if-no-files-found: ignore
       - if: always()
         run: supabase stop

@@ -1,5 +1,22 @@
 ﻿import { useLayoutEffect, useRef, type ReactNode } from "react";
 
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
+
+export function usePdpHeadingTarget(id: string) {
+  const { hash } = useLocation();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (hash !== `#${id}`) return;
+    const frame = requestAnimationFrame(() => {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hash, id]);
+  return heading;
+}
+
 export function jumpToPdpSection(origin:HTMLElement,id:string) {
   const heading=origin.closest("main")?.querySelector<HTMLElement>("#"+id);
   if (!heading) return;

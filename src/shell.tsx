@@ -1,8 +1,8 @@
 import { languages, setLanguage, useLocale } from "./i18n";
 import { marketClient } from "./market-foundation";
 import { BrandHome } from "./brand-logo";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Link, NavLink, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   ArrowDownRight,
@@ -131,12 +131,36 @@ export function Shell({ children }: { children: ReactNode }) {
   const { theme, setPreference, cart, liked } = useDemo();
   const navigate = useNavigate();
   const location = useLocation();
+  const navigation = useNavigationType();
+  const positions = useRef(new Map<string, number>());
   const count = Object.values(cart).reduce((sum, value) => sum + value, 0);
   const suggestions = query.trim() ? findListings(query, undefined, undefined, undefined, false, true).slice(0, 5) : [];
   const categories = [...new Set(suggestions.filter(item => item.section === "shop").map(item => item.category))].slice(0, 2);
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [location.pathname, location.search]);
+  useLayoutEffect(() => {
+    const key = location.key;
+    const browse = ["/shop", "/search"].includes(location.pathname);
+    const target = browse && navigation === "POP" ? positions.current.get(key) ?? 0 : 0;
+    let frame = 0;
+    let attempts = 0;
+    const save = () => {
+      if (!browse || frame) return;
+      if (!positions.current.has(key) && positions.current.size >= 80) {
+        const oldest = positions.current.keys().next().value;
+        if (oldest) positions.current.delete(oldest);
+      }
+      positions.current.set(key, window.scrollY);
+    };
+    const restore = () => {
+      window.scrollTo({ top: target, behavior: "instant" });
+      frame = target > window.scrollY + 1 && ++attempts < 90 ? requestAnimationFrame(restore) : 0;
+    };
+    restore();
+    window.addEventListener("scroll", save, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", save);
+      cancelAnimationFrame(frame);
+    };
+  }, [location.key, location.pathname, navigation]);
   function search(event: FormEvent) {
     event.preventDefault();
     setFocused(false);

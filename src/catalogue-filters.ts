@@ -18,7 +18,8 @@ function productFacets(item: Listing, activeDeal: boolean) {
       ? [item.specifications.Material]
       : [],
     feature: item.specifications?.Feature ? [item.specifications.Feature] : [],
-    variant: item.demoVariants?.map((variant) => variant.label) ?? [],
+    variant: item.quoteOnly ? [] : retailVariants(item).map(variant => variant.label),
+    craft: source?.method && item.category === "Handmade & Regional" ? [source.method] : [],
     category: [item.category],
     subcategory: subcategory ? [subcategory] : [],
     countryOfSupplier: matching.flatMap((offer) => {
@@ -83,6 +84,7 @@ export function catalogueFilters(
     "material",
     "feature",
     "variant",
+    "craft",
     "subcategory",
     "brand",
     "origin",
@@ -102,7 +104,7 @@ export function catalogueFilters(
     [
       ...new Set(
         rows.flatMap(({ item, facets }) =>
-          ["material", "feature", "variant", "subcategory"].includes(key) &&
+          ["material", "feature", "variant", "subcategory", "craft", "origin", "supplierType"].includes(key) &&
           chosenCategories.length &&
           !chosenCategories.some(
             (category) =>
@@ -135,7 +137,7 @@ export function catalogueFilters(
     if (!activeOfferFacets.length && maxMoq === undefined) return true;
     if (item.section !== "shop") return false;
     if (
-      (maxMoq === undefined || maxMoq >= 1) &&
+      (maxMoq === undefined || (!item.quoteOnly && maxMoq >= 1)) &&
       activeOfferFacets.every(
         ({ key, values }) =>
           key === "method" &&

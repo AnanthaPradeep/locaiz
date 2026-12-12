@@ -34,6 +34,7 @@ import { formatMinor } from "./sourcing/catalog";
 import { publishedCatalogue, publishedPageSize } from "./sourcing/repository";
 import { SaveMakerButton } from "./saved-maker-list";
 import { connectedMaker } from "./sourcing/saved-maker-context";
+import { PlpConnectedCards } from "./plp-connected-cards";
 
 function Media({ path, alt }: { path: string; alt: string }) {
   const image = useQuery({
@@ -59,12 +60,18 @@ export function ConnectedResults({ params }: { params: URLSearchParams }) {
   const page = Number(params.get("connectedPage"));
   const keyword = (params.get("q") ?? "").trim().slice(0, 120);
   const categories = params.getAll("category");
+  const methods = params.getAll("method");
+  const supplierRoles = params.getAll("supplierType");
+  const maximumQuantity = Number(params.get("maxMoq")) || undefined;
   const results = useQuery({
     queryKey: [
       "market",
       "public-offers",
       keyword,
       categories,
+      methods,
+      supplierRoles,
+      maximumQuantity,
       page,
       params.get("sort"),
     ],
@@ -72,6 +79,9 @@ export function ConnectedResults({ params }: { params: URLSearchParams }) {
       publishedCatalogue(marketClient!).offers({
         keyword,
         categoryNames: categories,
+        methods,
+        supplierRoles,
+        maxMoq: maximumQuantity,
         marketplaceOnly: true,
         page,
         order: "newest",
@@ -105,27 +115,7 @@ export function ConnectedResults({ params }: { params: URLSearchParams }) {
       {results.isSuccess && (
         <>
           <p>{results.data.total} published offers</p>
-          <div className="market-grid">
-            {results.data.items.map((offer) => (
-              <article className="record market-stack" key={offer.id}>
-                <h3>
-                  <Link to={"/listing/shop/" + offer.product_id}>
-                    {offer.sourcing_variants.sourcing_products.name}
-                  </Link>
-                </h3>
-                <Link to={"/supplier/" + offer.sourcing_businesses.id}>
-                  {offer.sourcing_businesses.name}
-                </Link>
-                <p>
-                  {offer.unit_price_minor === null
-                    ? "Quote required"
-                    : formatMinor(offer.unit_price_minor, offer.currency)}{" "}
-                  / MOQ {offer.minimum_quantity}
-                </p>
-                <FulfilmentDetails compact shippingCountries={offer.shipping_countries} pickup={Boolean(offer.pickup_id)} />
-              </article>
-            ))}
-          </div>
+          <PlpConnectedCards offers={results.data.items} listView={params.get("view") === "list"} />
           {results.data.total > publishedPageSize && (
             <nav aria-label="Published marketplace pages" className="actions">
               {results.data.page > 1 && (

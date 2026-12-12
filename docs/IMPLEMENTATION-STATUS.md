@@ -1,5 +1,7 @@
 # Implementation status
 
+[PLP V2](PLP-V2.md) adds exact-variant cards, compact ratings, buying actions and return-to-results scroll restoration to Shop. Connected cards group the visible offers by product and batch published review summaries.
+
 Product ratings use a compact stars-and-score row with the review count in parentheses on the next line. Screen readers announce the full rating and count.
 
 [PDP V4](PDP-V4.md) adds connected verified-review summaries with rating filters and a variant-aware demo cart confirmation. The connected review migration and fixtures run in disposable Supabase CI.
