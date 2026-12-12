@@ -10,12 +10,14 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { asset, money, type Listing } from "./catalog";
 import { useDemo } from "./store";
 import { resolveMarketplaceImage } from "./marketplace-images";
 import { SaveMakerButton } from "./saved-maker-list";
 import { demoManufacturerMaker } from "./saved-makers";
+import { cardVariants, listingVariantHref, resolveCardSelection } from "./plp-card-model";
+import { PdpRatingValue } from "./pdp-rating-value";
 import {
   availableCartUnits,
   retailVariants,
@@ -24,30 +26,49 @@ import {
 
 const icons = { global: Globe2, nearby: MapPin, care: Wrench, together: Users };
 
-function addOne(variant: RetailVariant) {
-  const { cart, setCart } = useDemo.getState();
-  if (!availableCartUnits(variant, cart)) return false;
-  setCart(variant.cartKey, (cart[variant.cartKey] ?? 0) + 1);
-  return true;
+function addOne(item: Listing, variant: RetailVariant) {
+  return useDemo.getState().addCartVariant(item.id, variant.id, 1).ok;
 }
 
 export function ListingCard({
   item,
   quickView = false,
   recommendation,
+  selectedVariant,
+  selectVariant,
+  compared,
+  onCompare,
+  viewed,
 }: {
   item: Listing;
   quickView?: boolean;
   recommendation?: string;
+  selectedVariant?: string;
+  selectVariant?: (id: string) => void;
+  compared?: boolean;
+  onCompare?: () => void;
+  viewed?: boolean;
 }) {
   const saved = useDemo((state) => state.liked.includes(item.id));
   const toggleLike = useDemo((state) => state.toggleLike);
-  const url = `/listing/${item.section}/${item.id}`;
+  const compactUrl = `/listing/${item.section}/${item.id}`;
   const Icon = icons[item.section as keyof typeof icons] || Package;
   const retail = item.section === "shop";
-  const media = resolveMarketplaceImage(item);
+  const full = retail && quickView;
+  const cart = useDemo(state => state.cart);
+  const [expanded, setExpanded] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const options = useRef<HTMLDivElement>(null);
+  const model = full ? resolveCardSelection(item, selectedVariant ?? "", cart) : undefined;
+  const url = model?.url ?? compactUrl;
+  const media = model?.image ?? resolveMarketplaceImage(item);
+  const add = (variant: RetailVariant) => {
+    const success = addOne(item, variant);
+    setFeedback(success ? `Added 1 × ${item.name} (${variant.label}) to your demo cart.` : "No more units of this variant can be added.");
+    return success;
+  };
   return (
-    <article className="listing-card">
+    <article className={full ? "listing-card plp-card" : "listing-card"}>
       <div className="card-media">
         {media ? (
           <img
@@ -58,7 +79,7 @@ export function ListingCard({
         ) : (
           <Icon size={42} strokeWidth={1.15} aria-hidden="true" />
         )}
-        {media?.illustrative && <span className="card-illustrative">Illustrative</span>}
+        {(media?.illustrative || full && viewed) && <span className="card-illustrative">{media?.illustrative ? "Illustrative" : "Previously viewed"}</span>}
       </div>
       <div className="card-copy">
         {recommendation && <small>{recommendation}</small>}
@@ -71,17 +92,48 @@ export function ListingCard({
           {item.detail}
           {item.distance && ` · ${item.distance} km`}
         </p>
-        {item.price !== undefined && <b>{money(item.price)}</b>}
+        {model ? <>
+          {model.variants.length > 1 && <div className="plp-variant-options card-control" ref={options} role="group" aria-label={`Options for ${item.name}`}>
+            {cardVariants(model.variants, expanded).map(entry => <button className="outline" type="button" key={entry.id}
+              aria-pressed={model.variant?.id === entry.id} onClick={() => { selectVariant?.(entry.id); setFeedback(""); }}>{entry.label}</button>)}
+            {!expanded && model.variants.length > 4 && <button type="button" className="outline"
+              onClick={() => setExpanded(true)}>+{model.variants.length - 4} more</button>}
+          </div>}
+          {model.rating && <Link className="plp-rating-link card-control" to={url + "#pdp-demo-reviews"}
+            aria-label={`Rated ${model.rating.average_rating} out of 5 based on ${model.rating.review_count} sample reviews`}>
+            <PdpRatingValue rating={model.rating.average_rating} count={model.rating.review_count} demo />
+          </Link>}
+          {model.price && <b>{model.price}</b>}
+          {!!model.specs.length && <small className="catalogue-card-spec">{model.specs.join(" · ")}</small>}
+          <p className="plp-buying-detail">{model.action.detail}</p>
+          <div className="card-shopping-footer">
+            <p className="card-feedback" role="status">{feedback}</p>
+            <div className="plp-card-actions">
+              {!item.quoteOnly && <ShoppingDialog item={item} url={url} variants={model.variants}
+                available={model.variants.filter(entry => availableCartUnits(entry, cart) > 0)} mode="preview" onAdd={add}
+                initialVariant={model.variant?.id} onSelect={selectVariant} exactSelection />}
+              {model.nearby && model.remaining > 0 && <Link className="outline card-control" to={model.nearby}>Check Nearby Stock</Link>}
+              {onCompare && <button className="outline card-control" type="button" aria-pressed={compared}
+                aria-label={`Compare ${item.name}`} onClick={onCompare}>Compare</button>}
+              {model.action.kind === "link" ? <Link className="button card-control plp-primary" to={model.action.href}>{model.action.label}</Link>
+                : <button className="button card-control plp-primary" type="button"
+                  disabled={model.action.kind === "cart" && model.action.disabled} onClick={event => {
+                    if (model.action.kind === "choose") options.current?.querySelector("button")?.focus();
+                    if (event.detail <= 1 && model.action.kind === "cart") add(model.action.variant);
+                  }}>{model.action.label}</button>}
+            </div>
+          </div>
+        </> : item.price !== undefined && <b>{money(item.price)}</b>}
         {item.section === "global" && item.manufacturer && (
           <div className="card-shopping"><SaveMakerButton maker={demoManufacturerMaker(item)} card /></div>
         )}
-        {item.quoteOnly && <p>Quotation only</p>}
-        {item.specifications && (
+        {!full && item.quoteOnly && <p>Quotation only</p>}
+        {!full && item.specifications && (
           <small className="catalogue-card-spec">
             {Object.values(item.specifications).join(" · ")}
           </small>
         )}
-        {retail && !item.quoteOnly && (
+        {retail && !full && !item.quoteOnly && (
           <CardShoppingActions item={item} url={url} quickView={quickView} />
         )}
       </div>
@@ -124,7 +176,7 @@ function CardShoppingActions({
   );
   const [message, setMessage] = useState("");
   const add = (variant: RetailVariant) => {
-    const success = addOne(variant);
+    const success = addOne(item, variant);
     setMessage(
       success
         ? `Added ${item.name} (${variant.label}) to your demo cart.`
@@ -180,6 +232,9 @@ function ShoppingDialog({
   available,
   mode,
   onAdd,
+  initialVariant,
+  onSelect,
+  exactSelection = false,
 }: {
   item: Listing;
   url: string;
@@ -187,6 +242,9 @@ function ShoppingDialog({
   available: RetailVariant[];
   mode: "cart" | "preview";
   onAdd: (variant: RetailVariant) => boolean;
+  initialVariant?: string;
+  onSelect?: (id: string) => void;
+  exactSelection?: boolean;
 }) {
   const {t}=useLocale();
   const cart = useDemo((state) => state.cart);
@@ -198,16 +256,16 @@ function ShoppingDialog({
   const preview = mode === "preview";
   const variant =
     variants.find((entry) => entry.id === selected) ??
-    available[0] ??
-    variants[0];
-  const units = availableCartUnits(variant, cart);
+    (exactSelection ? undefined : available[0] ?? variants[0]);
+  const units = variant ? availableCartUnits(variant, cart) : 0;
+  const photo = variant?.photos[0] ?? item.image;
   return (
     <Dialog.Root
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
         if (next) {
-          setSelected(available[0]?.id ?? variants[0].id);
+          setSelected(initialVariant ?? (exactSelection ? "" : available[0]?.id ?? variants[0]?.id ?? ""));
           setMessage("");
         }
       }}
@@ -223,10 +281,10 @@ function ShoppingDialog({
         <Dialog.Overlay className="overlay" />
         <Dialog.Content className="dialog detail-actions shopping-dialog">
           <div className="shopping-product">
-            {variant.photos[0] && (
+            {photo && (
               <img
                 className="shopping-product-image"
-                src={asset(`images/${variant.photos[0]}.webp`)}
+                src={asset(`images/${photo}.webp`)}
                 alt={item.name}
               />
             )}
@@ -237,24 +295,26 @@ function ShoppingDialog({
               <Dialog.Description>
                 {item.detail} · {item.category}
               </Dialog.Description>
-              <p>
+              {variant && <><p>
                 {money(variant.price)} ·{" "}
                 {variant.stock
                   ? `${variant.stock} in demo stock`
                   : "Out of demo stock"}
               </p>
-              <p className="muted">SKU {variant.sku}</p>
+              <p className="muted">SKU {variant.sku}</p></>}
             </div>
           </div>
           <label>
             Variant
             <select
-              value={variant.id}
+              value={variant?.id ?? ""}
               onChange={(event) => {
                 setSelected(event.target.value);
+                onSelect?.(event.target.value);
                 setMessage("");
               }}
             >
+              {!variant && <option value="" disabled>Choose a variant</option>}
               {variants.map((entry) => (
                 <option
                   key={entry.id}
@@ -266,13 +326,13 @@ function ShoppingDialog({
               ))}
             </select>
           </label>
-          {variant.stock > 0 && <p>{units} more can be added</p>}
+          {!!variant?.stock && <p>{units} more can be added</p>}
           <div className="actions">
             <button
               className="button"
               disabled={!units}
               onClick={(event) => {
-                if (event.detail > 1 || !open || !onAdd(variant)) return;
+                if (event.detail > 1 || !open || !variant || !onAdd(variant)) return;
                 if (preview) setMessage("Added to your demo cart.");
                 else setOpen(false);
               }}
@@ -292,7 +352,7 @@ function ShoppingDialog({
           {preview && (
             <>
               <p role="status">{message}</p>
-              <Link to={url}>Open full product details</Link>
+              <Link to={exactSelection ? listingVariantHref(item, variant) : url}>Open full product details</Link>
             </>
           )}
           <Dialog.Close className="outline">

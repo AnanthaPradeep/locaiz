@@ -8,3 +8,5 @@ Demo product pages confirm successful cart additions inline. Studio Wireless Hea
 - [Add-to-cart confirmation](ADD-TO-CART-CONFIRMATION.md)
 
 `e2e/pdp-v4.spec.ts` covers cart behavior and screenshots in light and dark themes at responsive desktop, short desktop, tablet and phone sizes. The disposable Supabase CI runs the connected review tests and SQL fixture assertions.
+
+[PLP V2](PLP-V2.md) reuses the compact score layout and links directly to reviews on the selected variant PDP.

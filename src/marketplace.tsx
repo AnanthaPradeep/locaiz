@@ -1,5 +1,7 @@
 import { useLocale } from "./i18n";
 import { marketClient } from "./market-foundation";
+import { useMarketSession } from "./market-account";
+import { normalizeRecent } from "./recent-history";
 import { ConnectedResults, PublishedProduct } from "./market-public";
 import { DemoRestockControls } from "./demo-restock";
 import { FindBuyingOptions, PdpBuyingOptions, pickupUrl } from "./find-it";
@@ -62,6 +64,7 @@ const filterFields = {
   material: "Material / construction",
   feature: "Product attributes",
   variant: "Variant",
+  craft: "Craft",
   category: "Category",
   subcategory: "Subcategory",
   countryOfSupplier: "Supplier country",
@@ -93,6 +96,12 @@ export default function Marketplace() {
   const [params, setParams] = useSearchParams();
   const editedRequirement = useRef<string | undefined>(undefined);
   const [map, setMap] = useState(false);
+  const [variantChoices, setVariantChoices] = useState<Record<string, string>>({});
+  const [compareProducts, setCompareProducts] = useState<string[]>([]);
+  const session = useMarketSession();
+  const account = session?.user.id;
+  const history = useDemo(state => account ? state.recentByAccount[account] : state.recent);
+  const viewedProducts = !marketClient || session !== undefined ? normalizeRecent(history) : [];
   const city = useDemo((state) => state.city);
   const includeAlertSample = useDemo((state) => state.includeAlertSample);
   const dealOpen = useDemo((state) => state.groupDeadline) > Date.now();
@@ -109,7 +118,10 @@ export default function Marketplace() {
       const next = new URLSearchParams(previous);
       if (value) next.set(name, value);
       else next.delete(name);
-      if (name !== "page" && name !== "view") next.delete("page");
+      if (name !== "page" && name !== "view") {
+        next.delete("page");
+        next.delete("connectedPage");
+      }
       return next;
     });
   if (id) {
@@ -167,6 +179,7 @@ export default function Marketplace() {
     if (next.getAll(key).includes(value)) next.delete(key, value);
     else next.append(key, value);
     next.delete("page");
+    next.delete("connectedPage");
     setParams(next);
   }
   const appliedCount = chosenCategories.length + activeFacets.reduce((sum, facet) => sum + facet.values.length, 0) + [minimumPrice, maximumPrice, maxMoq].filter((value) => value !== undefined).length;
@@ -378,8 +391,9 @@ export default function Marketplace() {
           </button>
         )}
         {section === "shop" && (
-          <Link className="outline" to="/account/compare">
-            Compare products
+          <Link className="outline" to={"/account/compare" + (compareProducts.length ? "?" + new URLSearchParams(
+            compareProducts.map((product, index) => [index === 0 ? "first" : "second", product])) : "")}>
+            Compare products{compareProducts.length > 0 ? ` (${compareProducts.length})` : ""}
           </Link>
         )}
         {section === "care" && (
@@ -462,7 +476,11 @@ export default function Marketplace() {
         <div className="catalogue-results">
       <div className={listView ? "product-grid product-list" : "product-grid"}>
         {visibleItems.map((item) => (
-          <ListingCard item={item} key={item.id} quickView={productListing} />
+          <ListingCard item={item} key={item.id} quickView={productListing}
+            viewed={viewedProducts.includes(item.id)} selectedVariant={variantChoices[item.id]}
+            selectVariant={sku => setVariantChoices(choices => ({ ...choices, [item.id]: sku }))}
+            compared={compareProducts.includes(item.id)} onCompare={() => setCompareProducts(current =>
+              current.includes(item.id) ? current.filter(id => id !== item.id) : [...current.slice(-1), item.id])} />
         ))}
       </div>
       {productListing && pageCount > 1 && (

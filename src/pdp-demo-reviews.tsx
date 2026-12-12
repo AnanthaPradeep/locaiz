@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { demoProductReviews, demoReviewSummary } from "./demo-product-reviews";
-import { jumpToPdpSection } from "./pdp-content";
+import { jumpToPdpSection, usePdpHeadingTarget } from "./pdp-content";
 import { PdpRatingBreakdown } from "./pdp-rating-breakdown";
 import { PdpRatingValue, ReviewStars } from "./pdp-rating-value";
 import { reviewBreakdown, stars } from "./pdp-review-summary";
@@ -18,13 +18,14 @@ export function PdpDemoReviewRating() {
 }
 
 export function PdpDemoReviews() {
+  const heading = usePdpHeadingTarget(demoReviewsHeading);
   const [rating, setRating] = useState(0);
   const [limit, setLimit] = useState(initialReviewCount);
   const matches = demoProductReviews.filter(review => !rating || review.rating === rating);
   const reviews = matches.slice(0, limit);
 
   return <section className="record market-stack" aria-labelledby={demoReviewsHeading}>
-    <h2 id={demoReviewsHeading} className="pdp-reviews-heading" tabIndex={-1}>Demo ratings &amp; reviews</h2>
+    <h2 ref={heading} id={demoReviewsHeading} className="pdp-reviews-heading" tabIndex={-1}>Demo ratings &amp; reviews</h2>
     <p>Illustrative ratings and reviews for the LOCAIZ demo.</p>
     <div role="group" aria-label={demoRatingLabel}>
       <PdpRatingValue rating={demoReviewSummary.average_rating} count={demoReviewSummary.review_count} />

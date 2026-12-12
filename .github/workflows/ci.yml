@@ -31,6 +31,7 @@ jobs:
           path: |
             test-results/**/pdp-v3-*.png
             test-results/**/pdp-v4-cart-*.png
+            test-results/**/plp-v2-*.png
             test-results/**/variant-comparison-*.png
             test-results/**/offer-comparison-*.png
             test-results/**/product-qa-demo-*.png

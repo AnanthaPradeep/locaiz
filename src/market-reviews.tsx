@@ -1,6 +1,6 @@
 ﻿import { useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { jumpToPdpSection } from "./pdp-content";
+import { jumpToPdpSection, usePdpHeadingTarget } from "./pdp-content";
 import { PdpRatingBreakdown } from "./pdp-rating-breakdown";
 import { PdpRatingValue } from "./pdp-rating-value";
 import { reviewBreakdown, splitReviewPage, stars, type PublicReview, type ReviewCursor, type ReviewSummary } from "./pdp-review-summary";
@@ -153,6 +153,7 @@ export function PdpReviewRating({ product }: { product: string }) {
 export function PublicReviews({ business = null, product = null }: {
   business?: string | null; product?: string | null;
 }) {
+  const heading = usePdpHeadingTarget(pdpReviewsId);
   const session = useMarketSession();
   const mutation = useMarketMutation();
   const [star,setStar] = useState<number | null>(null);
@@ -178,7 +179,7 @@ export function PublicReviews({ business = null, product = null }: {
   const entries = [...new Map(reviews.data?.pages.flatMap(page=>page.items.map(row=>[row.id,row] as const))).values()];
   return (
     <section className="record market-stack" aria-label="Verified reviews">
-      <h2 id={product ? pdpReviewsId : undefined} className="pdp-reviews-heading" tabIndex={product ? -1 : undefined}>Verified reviews</h2>
+      <h2 ref={product ? heading : undefined} id={product ? pdpReviewsId : undefined} className="pdp-reviews-heading" tabIndex={product ? -1 : undefined}>Verified reviews</h2>
       {overview.isPending && <p role="status">Loading reviews</p>}
       {overview.isError && <p role="alert">Unable to load reviews.{" "}
         <button className="outline" onClick={() => void overview.refetch()}>Retry reviews</button>

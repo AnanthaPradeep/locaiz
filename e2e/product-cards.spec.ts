@@ -20,7 +20,8 @@ test("shopping buttons stay aligned across responsive product rows", async ({ pa
         const rows = new Map<number, number[][]>();
         for (const card of element.querySelectorAll(".listing-card")) {
           const { top, left, right, bottom } = card.getBoundingClientRect();
-          const buttons = [...card.querySelectorAll(".card-shopping-footer button")].map((button) => button.getBoundingClientRect());
+          const controls = card.classList.contains("plp-card") ? ".plp-primary" : ".card-shopping-footer button";
+          const buttons = [...card.querySelectorAll(controls)].map((button) => button.getBoundingClientRect());
           if (!buttons.length) continue;
           if (buttons.some((box) => box.left < left || box.right > right || box.bottom > bottom || box.height < 44)) return false;
           const row = Math.round(top);
@@ -44,7 +45,7 @@ test("product card uses one native anchor over its image and whitespace", async 
   await page.goto(shop);
   const card = page.locator(".listing-card").filter({ hasText: product });
   const link = card.getByRole("link", { name: product });
-  await expect(card.locator("a")).toHaveCount(1);
+  await expect(card.locator("a.card-product-link")).toHaveCount(1);
   await expect(link).toHaveAttribute(
     "href",
     "#/listing/shop/studio-headphones",
@@ -125,14 +126,11 @@ test("card heart persists and cart selects an available variant without navigati
     card.getByRole("button", { name: `Add ${product} to wishlist` }),
   ).toHaveAttribute("aria-pressed", "false");
 
-  const add = card.getByRole("button", { name: "Add to Cart" });
-  await add.click();
-  const dialog = page.getByRole("dialog", { name: /Choose a variant/ });
-  await dialog.getByLabel("Variant").selectOption("gift");
-  await expect(dialog.getByText(/SKU studio-headphones-gift/)).toBeVisible();
-  await dialog.getByRole("button", { name: "Add to Cart" }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(add).toBeFocused();
+  await card.getByRole("button", { name: "Choose Options" }).click();
+  await expect(card.getByRole("button", { name: "Standard" })).toBeFocused();
+  await card.getByRole("button", { name: "Gift packaging" }).click();
+  await card.getByRole("button", { name: "Add to Cart" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(card.getByRole("status")).toContainText("Gift packaging");
   await expect(page).toHaveURL(/category=Electronics$/);
   await page.getByRole("link", { name: "Cart, 1 items" }).click();
@@ -147,6 +145,7 @@ test("single purchasable variant adds directly and respects its remaining stock"
   const lamp = page
     .locator(".listing-card")
     .filter({ hasText: "Walnut Globe Table Lamp" });
+  await lamp.getByRole("button", { name: "Standard" }).click();
   const add = lamp.getByRole("button", { name: "Add to Cart" });
   for (let count = 1; count <= 10; count++) {
     await add.click();
@@ -162,8 +161,8 @@ test("single purchasable variant adds directly and respects its remaining stock"
     .locator(".listing-card")
     .filter({ hasText: "Studio Headphone Replacement Pads" });
   await expect(
-    pads.getByRole("button", { name: "Add to Cart" }),
-  ).toBeDisabled();
+    pads.getByRole("link", { name: "Check Nearby Stock" }),
+  ).toBeVisible();
 });
 
 test("Quick View keeps the card heart and cart in sync", async ({ page }) => {
@@ -190,7 +189,9 @@ test("shows selected variant images and compact details in Quick View and cart",
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/shop");
-  await page.getByRole("button", { name: `Quick view ${product}` }).click();
+  const card = page.locator(".listing-card").filter({ hasText: product });
+  await card.getByRole("button", { name: "Standard" }).click();
+  await card.getByRole("button", { name: `Quick view ${product}` }).click();
   const dialog = page.getByRole("dialog");
   const image = dialog.getByRole("img", { name: product });
   await expect(image).toHaveAttribute("src", /headphones\.webp$/);

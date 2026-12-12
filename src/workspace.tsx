@@ -424,7 +424,7 @@ export default function Workspace({
   const [feedback, setFeedback] = useState("");
   const [estimate, setEstimate] = useState("");
   const [first, setFirst] = useState(params.get("first") || products[0].id);
-  const [second, setSecond] = useState(products[1].id);
+  const [second, setSecond] = useState(params.get("second") || products[1].id);
   if (business) return <Business key={panel} panel={panel} />;
   if (Object.hasOwn(info, panel))
     return (

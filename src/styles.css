@@ -569,6 +569,23 @@ h3 {
 .card-copy .card-feedback:empty {
   margin: 0;
 }
+.plp-card .plp-variant-options, .plp-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.plp-variant-options, .plp-card .plp-rating-link, .plp-card-actions > * { position: relative; }
+.plp-variant-options button { min-height: 36px; padding: 4px 8px; }
+.plp-variant-options button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px currentColor; font-weight: 700; }
+.catalogue-toolbar { row-gap: 10px; }
+.plp-card-actions > .plp-primary { flex-basis: 100%; justify-content: center; text-align: center; }
+.plp-card-actions > * { min-height: 44px; max-width: 100%; white-space: normal; }
+.plp-card .plp-rating-link { align-self: flex-start; width: fit-content; margin: 6px 0; }
+.plp-card .plp-rating-link svg { margin: 0; }
+.plp-card .card-copy { gap: 4px; }
+.plp-card .plp-buying-detail { margin: 0; }
+.plp-card .card-copy .plp-card-actions a { margin: 0; align-items: center; }
 .card-copy small,
 .card-copy p,
 .muted {

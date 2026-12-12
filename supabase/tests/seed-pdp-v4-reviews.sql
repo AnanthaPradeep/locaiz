@@ -21,7 +21,8 @@ begin
   insert into public.sourcing_variants(product_id,id,name)
     values(fixture_product,'GIFT','Gift packaging'),(fixture_product,'STANDARD','Standard');
   insert into public.sourcing_offers(product_id,variant_id,business_id,method,currency,minimum_quantity,custom_order,published)
-    values(fixture_product,'GIFT',owner,'Quote only','INR',1,true,true);
+    values(fixture_product,'GIFT',owner,'Quote only','INR',1,true,true),
+          (fixture_product,'STANDARD',other_supplier,'Quote only','INR',5,false,true);
 
   for i in 1..18 loop
     business := case when i%2=0 then other_supplier else owner end;
@@ -61,6 +62,11 @@ begin
   if (select review_count from public.market_review_overview('30000000-0000-4000-8000-000000000089',null))<>1 then
     raise exception 'Supplier overview must exclude all product reviews';
   end if;
+  if (select count(*) from public.market_plp_review_summaries(array['market-pdp-review-fixture','market-pdp-review-fixture','missing'])) <> 1
+    or not exists(select 1 from public.market_plp_review_summaries(array['market-pdp-review-fixture'])
+      where review_count=16 and average_rating=3.7)
+    or exists(select 1 from public.market_plp_review_summaries(array_fill('market-pdp-review-fixture'::text,array[25])))
+  then raise exception 'PLP review batch must match public product totals and reject oversized lookups'; end if;
   if not exists(select 1 from public.market_review_page(null,'market-pdp-review-fixture',4::smallint,null,null)
     where purchased_variant='Gift packaging') or not exists(
       select 1 from public.market_review_page(null,'market-pdp-review-fixture',1::smallint,null,null) where purchased_variant is null

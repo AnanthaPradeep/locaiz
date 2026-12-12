@@ -14,6 +14,8 @@ export type PublishedOfferQuery = {
   supplierRole?: string;
   pickupId?: string;
   method?: string;
+  methods?: string[];
+  supplierRoles?: string[];
   currency?: string;
   maxMoq?: number;
   reviewedOnly?: boolean;
@@ -44,8 +46,8 @@ export type PublishedOffer = {
   shipping_countries: string[];
   sourcing_price_tiers?: { quantity: number; unit_price_minor: number }[];
   lead_days: number | null;
-  sourcing_variants: { sourcing_products: { name: string; category_id: string; sourcing_categories?: {name:string} } };
-  sourcing_businesses: { id: string; name: string; verification: string; base_id: string; roles: string[]; trust_state: string };
+  sourcing_variants: { name?: string; sourcing_products: { name: string; category_id: string; sourcing_categories?: {name:string} } };
+  sourcing_businesses: { id: string; name: string; verification: string; base_id: string; roles: string[]; trust_state: string; sourcing_places?: { name: string } | null };
 };
 
 export function publishedCatalogue(client: SupabaseClient) {
@@ -56,7 +58,7 @@ export function publishedCatalogue(client: SupabaseClient) {
         : 1;
       const start = (page - 1) * publishedPageSize;
       let query = client.from("sourcing_offers").select(
-        "id,product_id,variant_id,method,currency,unit_price_minor,minimum_quantity,maximum_quantity,pickup_id,lead_days,custom_order,shipping_countries,sourcing_variants!inner(sourcing_products!inner(name,category_id,sourcing_categories!inner(name))),sourcing_businesses!inner(id,name,verification,base_id,roles,trust_state)" + (filters.includeTiers ? ",sourcing_price_tiers(quantity,unit_price_minor)" : ""),
+        "id,product_id,variant_id,method,currency,unit_price_minor,minimum_quantity,maximum_quantity,pickup_id,lead_days,custom_order,shipping_countries,sourcing_variants!inner(name,sourcing_products!inner(name,category_id,sourcing_categories!inner(name))),sourcing_businesses!inner(id,name,verification,base_id,roles,trust_state,sourcing_places!sourcing_businesses_base_id_fkey(name))" + (filters.includeTiers ? ",sourcing_price_tiers(quantity,unit_price_minor)" : ""),
         { count: "exact" },
       ).eq("published", true).eq("sourcing_businesses.published", true)
         .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
@@ -71,6 +73,8 @@ export function publishedCatalogue(client: SupabaseClient) {
       if (filters.offerId) query = query.eq("id", filters.offerId);
       if (filters.variantId) query = query.eq("variant_id", filters.variantId);
       if (filters.method) query = query.eq("method", filters.method);
+      if (filters.methods?.length) query = query.in("method", filters.methods);
+      if (filters.supplierRoles?.length) query = query.overlaps("sourcing_businesses.roles", filters.supplierRoles);
       if (filters.pickupId) query = query.eq("pickup_id", filters.pickupId);
       if (filters.supplierRole) query = query.contains("sourcing_businesses.roles", [filters.supplierRole]);
       if (Number.isSafeInteger(filters.maxMoq) && filters.maxMoq! > 0)
